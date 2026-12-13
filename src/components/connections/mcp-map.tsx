@@ -1,6 +1,7 @@
 import { CloudDownload, Network, RefreshCw, ShieldAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { rise } from "@/components/shell/page-header";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { ExeIcon } from "@/components/ui/exe-icon";
 import { Badge, Button, Card, CardTitle, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { backend, inTauri, type McpClientMap, type McpServer } from "@/lib/backend";
@@ -110,7 +111,11 @@ function ClientBus({ m, i }: { m: McpClientMap; i: number }) {
       style={rise(i)}
     >
       <header className="flex items-center gap-3 px-3 pt-3 pb-2">
-        <ExeIcon path={m.exe} name={name} className="size-6" />
+        {m.exe ? (
+          <ExeIcon path={m.exe} name={name} className="size-6" />
+        ) : (
+          <BrandIcon id={m.client} name={name} className="size-6" />
+        )}
         <div className="min-w-0 flex-1">
           <p className="font-display text-[13px] font-semibold tracking-wide">{name}</p>
           <p className="text-[11px] text-muted-foreground">

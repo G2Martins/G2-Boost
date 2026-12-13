@@ -6,14 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "src/**",
-      "*.ts",
-      "*.json",
-      "!src-tauri/gen/**",
-      "!dist/**",
-      "!target/**"
-    ]
+    "includes": ["src/**", "*.ts", "*.json", "!src/assets", "!src-tauri/gen", "!dist", "!target"]
   },
   "formatter": {
     "enabled": true,

@@ -4,19 +4,24 @@ import {
   type Answer,
   chatModels,
   checkState,
+  DEFAULT_MODELS,
+  errorDetail,
   extractActions,
   HttpError,
   isBusy,
   isQuota,
+  keyProblem,
   normalizeAnswer,
   MAX_ACTIONS,
   MAX_FOLLOWUPS,
   MAX_TODO,
+  RETIRED_MODELS,
   SKILLS_BUDGET,
   skillsBlock,
   systemPrompt,
   undash,
   validModel,
+  validWorkspace,
   withFallback,
   withRetry,
 } from "../src/lib/ai";
@@ -280,4 +285,31 @@ test("provider check: chat models only, valid ids, error states", () => {
   expect(checkState("openai", new HttpError(404, "x"), true)).toBe("error");
   expect(checkState("openai", new TypeError("error sending request"), true)).toBe("offline");
   expect(checkState("openai", new Error("refusal"))).toBeNull();
+});
+
+test("a Claude key for the whole organization asks for the workspace, not for a new key", () => {
+  const body =
+    "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header.";
+  expect(checkState("anthropic", new HttpError(400, body), true)).toBe("workspace");
+  expect(checkState("anthropic", new HttpError(400, body))).toBe("workspace"); // also while asking
+  expect(checkState("openai", new HttpError(400, body), true)).toBe("error");
+  expect(checkState("anthropic", new HttpError(400, "Your credit balance is too low"))).toBe("quota");
+  expect(checkState("anthropic", new HttpError(400, "max_tokens: too large"))).toBeNull();
+
+  expect(validWorkspace("wrkspc_01JwQvzr7rXLA5AGx3HKfFUJ")).toBe(true);
+  for (const bad of ["", "wrkspc_", "default", "wrkspc_a b", "wrkspc_a\r\nx-api-key: y"])
+    expect(validWorkspace(bad)).toBe(false);
+
+  expect(errorDetail({ error: { message: "  no   way  " } })).toBe("no way");
+  expect(errorDetail(null)).toBeUndefined();
+});
+
+test("a key pasted on the wrong card is caught before it is stored", () => {
+  expect(keyProblem("anthropic", "sk-ant-usr-x")).toBeNull();
+  expect(keyProblem("anthropic", "sk-ant-admin01-x")).toBe("admin");
+  expect(keyProblem("openai", "sk-ant-api03-x")).toBe("other");
+  expect(keyProblem("openai", "sk-proj-x")).toBeNull();
+  expect(keyProblem("gemini", "nvapi-x")).toBe("other");
+  expect(keyProblem("gemini", "AQ.whatever-new-format")).toBeNull();
+  for (const m of Object.values(DEFAULT_MODELS)) expect(RETIRED_MODELS.has(m)).toBe(false);
 });

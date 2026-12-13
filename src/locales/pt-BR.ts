@@ -357,14 +357,10 @@ export const ptBR = {
   "ai.provider.openai": "ChatGPT",
   "ai.provider.gemini": "Gemini",
   "ai.provider.nvidia": "NVIDIA",
-  "ai.key.placeholder.nvidia": "nvapi-…",
   "ai.web.unavailable": "Sem web neste provedor",
   "ai.model": "Modelo",
   "ai.key.stored": "Chave guardada no Cofre do Windows",
   "ai.key.none": "Nenhuma chave salva",
-  "ai.key.placeholder.anthropic": "sk-ant-…",
-  "ai.key.placeholder.openai": "sk-…",
-  "ai.key.placeholder.gemini": "AIza…",
   "ai.key.save": "Salvar",
   "ai.key.delete": "Remover chave",
   "ai.key.invalid": "Chave inválida (vazia, com espaços ou longa demais).",
@@ -667,7 +663,7 @@ export const ptBR = {
   "claude.hint":
     "Pelo Claude Desktop, Cowork ou Claude Code, o uso conta no limite do seu plano (Pro ou Max), sem cobrança por token. O chat aqui dentro do G2 Boost continua com chave de API: a Anthropic não permite que apps de terceiros usem o login do plano.",
   "claude.client.desktop": "Claude Desktop e Cowork",
-  "claude.client.code": "Claude Code",
+  "claude.client.code": "Claude Code (terminal e extensão)",
   "claude.state.on": "Conectado",
   "claude.state.off": "Não conectado",
   "claude.state.elsewhere": "Aponta para outra instalação",
@@ -682,9 +678,10 @@ export const ptBR = {
   "claude.confirm.after.desktop":
     "Depois, feche o Claude Desktop pela bandeja (Sair) e abra de novo.",
   "claude.confirm.after.code":
-    "Vale para novas sessões do Claude Code. Se houver uma aberta agora, feche antes para ela não regravar o arquivo.",
+    "Vale para conversas novas, no terminal e na extensão do VS Code e do Cursor, que leem o mesmo arquivo. Se houver uma aberta agora, feche antes para ela não regravar o arquivo.",
   "claude.done.desktop": "Pronto. Feche e abra o Claude Desktop para ver o G2 Boost.",
-  "claude.done.code": "Pronto. Abra uma nova sessão do Claude Code.",
+  "claude.done.code":
+    "Pronto. Abra uma conversa nova no Claude Code e digite /mcp para ver o g2boost. Vale para o terminal e para a extensão do VS Code e do Cursor.",
   "claude.removed": "Removido.",
   "claude.missing": "Não encontrei este app do Claude neste PC.",
   "claude.error.unreadable":
@@ -4506,9 +4503,72 @@ export const ptBR = {
   "conn.luli.ask.mcp": "Os servidores MCP deste PC são seguros? Algum merece atenção?",
   "conn.luli.ask.connect": "Como uso o G2 Boost pelo Claude, pelo Cursor ou pelo VS Code?",
   "conn.prov.intro":
-    "Cada provedor usa a sua própria chave, guardada no Cofre do Windows. Testar lista os modelos da conta, sem gastar créditos, e mostra se a chave funciona.",
+    "Escolha quem responde pela Luli. A chave fica no Cofre do Windows, e testar não gasta créditos.",
+  "conn.prov.cost.paid": "Pago por uso",
+  "conn.prov.cost.free": "Tem opção grátis",
+  "conn.prov.guide": "Como conseguir a chave",
+  "conn.prov.open_page": "Abrir página",
+  "conn.prov.paste": "Cole a chave aqui",
+  "conn.prov.paste_new": "Cole uma chave nova para trocar",
+  "conn.prov.key_admin":
+    "Esta é uma chave de administrador: ela gerencia a conta e não conversa com o Claude. Crie uma chave de API comum.",
+  "conn.prov.key_other": "Esta chave parece ser de outro provedor, não do {provider}.",
+  "conn.prov.steps.anthropic.1": "Abra a página de chaves",
+  "conn.prov.steps.anthropic.1.d":
+    "Entre com a conta do Claude Console. Ela é separada da assinatura do claude.ai.",
+  "conn.prov.steps.anthropic.2": "Clique em Criar chave",
+  "conn.prov.steps.anthropic.2.d":
+    "Dê um nome, como G2 Boost, e escolha em Expira até quando ela vale. Depois da data, é só criar outra.",
+  "conn.prov.steps.anthropic.3": "Em Escopo, escolha o Default",
+  "conn.prov.steps.anthropic.3.d":
+    "Com Organização, a chave só responde se você informar também o espaço de trabalho.",
+  "conn.prov.steps.anthropic.4": "Confira o saldo",
+  "conn.prov.steps.anthropic.4.d": "Sem crédito na conta, a Luli não consegue responder.",
+  "conn.prov.steps.anthropic.5": "Copie a chave, cole aqui e salve",
+  "conn.prov.steps.anthropic.5.d":
+    "O site mostra a chave uma vez só. O teste roda sozinho quando você salva.",
+  "conn.prov.steps.openai.1": "Abra a página de chaves",
+  "conn.prov.steps.openai.1.d": "Entre com a conta da plataforma de API da OpenAI.",
+  "conn.prov.steps.openai.2": "Clique em Create new secret key",
+  "conn.prov.steps.openai.2.d": "Dê um nome, escolha o projeto e deixe a permissão em All.",
+  "conn.prov.steps.openai.3": "Confira o saldo",
+  "conn.prov.steps.openai.3.d": "O crédito da API é separado da assinatura do ChatGPT.",
+  "conn.prov.steps.openai.4": "Copie a chave, cole aqui e salve",
+  "conn.prov.steps.openai.4.d":
+    "O site mostra a chave uma vez só. O teste roda sozinho quando você salva.",
+  "conn.prov.steps.gemini.1": "Abra a página de chaves",
+  "conn.prov.steps.gemini.1.d": "Entre com a sua conta Google no AI Studio.",
+  "conn.prov.steps.gemini.2": "Clique em Criar chave de API",
+  "conn.prov.steps.gemini.2.d":
+    "Aceite o projeto sugerido. Se a sua chave é antiga e parou, crie outra: o Google bloqueou as sem restrição.",
+  "conn.prov.steps.gemini.3": "Copie a chave, cole aqui e salve",
+  "conn.prov.steps.gemini.3.d": "O teste roda sozinho quando você salva.",
+  "conn.prov.steps.nvidia.1": "Abra a página de chaves",
+  "conn.prov.steps.nvidia.1.d":
+    "Crie a conta grátis. A NVIDIA pode pedir para confirmar a conta antes de liberar.",
+  "conn.prov.steps.nvidia.2": "Clique em Generate API Key",
+  "conn.prov.steps.nvidia.2.d": "Dê um nome e escolha a validade.",
+  "conn.prov.steps.nvidia.3": "Copie a chave, cole aqui e salve",
+  "conn.prov.steps.nvidia.3.d":
+    "Ela começa com nvapi. A primeira pergunta para a Luli confirma se funciona.",
+  "conn.prov.state.workspace": "Falta o espaço de trabalho",
+  "conn.prov.ws.why":
+    "A chave funciona, mas vale para a organização inteira. O Claude precisa saber qual espaço de trabalho usar. Escolha um dos caminhos:",
+  "conn.prov.ws.new": "Criar outra chave",
+  "conn.prov.ws.recommended": "Mais simples",
+  "conn.prov.ws.new.d":
+    "Na criação, troque o Escopo de Organização para Default. Depois cole a chave nova abaixo.",
+  "conn.prov.ws.keep": "Manter esta chave",
+  "conn.prov.ws.keep.d": "Copie o código da coluna ID, na linha do espaço Default, e cole aqui.",
+  "conn.prov.ws.label": "ID do espaço de trabalho",
+  "conn.prov.ws.use": "Usar e testar",
+  "conn.prov.ws.invalid": "O ID começa com wrkspc_ e tem só letras e números depois.",
+  "conn.prov.ws.using": "Espaço de trabalho",
+  "conn.prov.ws.forget": "Remover",
+  "ai.error.workspace":
+    "A sua chave do Claude vale para a organização inteira e falta dizer qual espaço de trabalho usar. Resolva em Conexões, no cartão do Claude.",
   "conn.prov.active": "Em uso pela Luli",
-  "conn.prov.use": "Usar com a Luli",
+  "conn.prov.use": "Usar na Luli",
   "conn.prov.state.none": "Sem chave",
   "conn.prov.state.unchecked": "Chave salva, ainda não testada",
   "conn.prov.state.testing": "Testando…",
@@ -4518,30 +4578,27 @@ export const ptBR = {
   "conn.prov.state.quota": "Sem cota agora",
   "conn.prov.state.offline": "Sem conexão",
   "conn.prov.state.error": "Erro do provedor (HTTP {status})",
-  "conn.prov.state.ok.hint": "O provedor aceitou a chave.",
   "conn.prov.state.unverified.hint":
     "A lista de modelos deste provedor é pública: a chave é conferida na primeira pergunta.",
   "conn.prov.state.invalid.hint":
-    "O provedor recusou a chave. Confira se ela foi copiada inteira ou crie outra.",
+    "O provedor recusou a chave. Confira se ela foi copiada inteira e se não venceu, ou crie outra.",
   "conn.prov.state.quota.hint":
     "Limite de uso ou cota da conta atingido. Na camada grátis a cota volta sozinha; em plano pago, confira o saldo.",
   "conn.prov.state.offline.hint":
     "O provedor não respondeu: sem internet, serviço fora do ar ou bloqueio na rede.",
-  "conn.prov.state.error.hint": "Resposta inesperada do provedor. Tente de novo mais tarde.",
-  "conn.prov.checked": "verificado em {when}",
-  "conn.prov.web.yes": "Com pesquisa na web",
-  "conn.prov.web.no": "Sem pesquisa na web",
+  "conn.prov.state.error.hint": "O provedor respondeu com um erro. A mensagem dele está abaixo.",
+  "conn.prov.web.yes": "Pesquisa na web",
   "conn.prov.test": "Testar",
   "conn.prov.key_label": "Chave de API do {provider}",
   "conn.prov.replace": "Trocar",
   "conn.prov.get.anthropic":
-    "Cobrança por uso na conta da API (a assinatura Pro ou Max não dá chave). Crie a chave em",
+    "Você paga o que usar na conta do Console. A assinatura Pro ou Max do Claude não dá chave.",
   "conn.prov.get.openai":
-    "Cobrança por uso na conta da API (a assinatura do app não dá chave). Crie a chave em",
+    "Você paga o que usar na conta da plataforma de API. A assinatura do ChatGPT não dá chave.",
   "conn.prov.get.gemini":
-    "Tem camada grátis, sem cartão. Nela o Google pode usar as perguntas para treino; o G2 Boost só manda dados sem nome nem número de série. Crie a chave em",
-  "conn.prov.get.nvidia": "Catálogo grátis para testes, sem pesquisa na web. Crie a chave em",
-  "conn.prov.keys_page": "página de chaves",
+    "Grátis e sem cartão, com limite por dia. Na camada grátis o Google pode usar as perguntas para treino; o G2 Boost só manda dados sem nome nem número de série.",
+  "conn.prov.get.nvidia":
+    "Catálogo grátis para testes, com limite por minuto. Não pesquisa na web.",
   "conn.prov.default": "padrão",
   "conn.prov.custom": "Outro modelo…",
   "conn.prov.list": "Lista",
@@ -4644,13 +4701,13 @@ export const ptBR = {
     "O mcp.json do VS Code tem comentários ou outro formato, então não mexi nele. Copie a configuração manual abaixo para o arquivo.",
   "conn.connect.missing": "Não encontrei este app neste PC.",
   "claude.client.cursor": "Cursor",
-  "claude.client.vscode": "VS Code",
+  "claude.client.vscode": "VS Code (modo agente)",
   "claude.done.cursor": "Pronto. Reinicie o Cursor e ative o g2boost nas configurações de MCP.",
   "claude.done.vscode":
     "Pronto. No VS Code, o g2boost aparece na lista de servidores MCP; inicie por lá.",
   "claude.confirm.after.cursor": "Depois, reinicie o Cursor para ele ler o arquivo.",
   "claude.confirm.after.vscode":
-    "O VS Code lê o arquivo sozinho; o servidor aparece na lista de MCP do modo agente.",
+    "Vale para o modo agente do próprio VS Code. A extensão do Claude Code usa outro arquivo: para ela, conecte o Claude Code.",
 
   // ── r11:ram · memória RAM, ícones reais, sobras (agente A5) ──
   "ram.title": "Memória agora",

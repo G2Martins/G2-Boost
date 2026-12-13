@@ -25,10 +25,13 @@ export const PROVIDERS: Provider[] = ["anthropic", "openai", "gemini", "nvidia"]
  */
 export const DEFAULT_MODELS: Record<Provider, string> = {
   anthropic: "claude-opus-5-5",
-  openai: "gpt-5",
+  openai: "gpt-6.2-sol",
   gemini: "gemini-3.8-flash",
   nvidia: "moonshotai/kimi-k3.1-pro",
 };
+
+/** Earlier defaults the provider shut down or closed to new keys: a saved one moves to the new default. */
+export const RETIRED_MODELS = new Set(["gpt-5", "gemini-2.5-pro", "moonshotai/kimi-k2.6"]);
 
 /** Providers whose API offers server-side web search (NVIDIA's catalog does not). */
 export const PROVIDER_WEB: Record<Provider, boolean> = {
@@ -237,6 +240,8 @@ export type CheckState =
   | "ok"
   | "unverified"
   | "invalid"
+  /** Claude: the key covers the whole organization and no workspace was named. */
+  | "workspace"
   | "quota"
   | "offline"
   | "error";
@@ -248,7 +253,54 @@ export type ProviderCheck = {
   models: string[];
   /** HTTP status of an `error`. */
   status?: number;
+  /** What the provider said went wrong (its own words, one bounded line). */
+  detail?: string;
 };
+
+/* ---------------- Claude workspace (keys scoped to the whole organization) ---------------- */
+
+const LS_WORKSPACE = "g2boost.ai.workspace.anthropic";
+
+/** A Claude Console workspace id. Not a secret: kept next to the model choice. */
+export function validWorkspace(id: string): boolean {
+  return /^wrkspc_[A-Za-z0-9]{8,64}$/.test(id);
+}
+export function claudeWorkspace(): string {
+  try {
+    const v = localStorage.getItem(LS_WORKSPACE) ?? "";
+    return validWorkspace(v) ? v : "";
+  } catch {
+    return "";
+  }
+}
+export function setClaudeWorkspace(id: string) {
+  try {
+    if (validWorkspace(id)) localStorage.setItem(LS_WORKSPACE, id);
+    else localStorage.removeItem(LS_WORKSPACE);
+  } catch {
+    /* storage unavailable */
+  }
+}
+/** The header an organization-scoped key needs on every request (none for a one-workspace key). */
+function workspaceHeader(): Record<string, string> {
+  const id = claudeWorkspace();
+  return id ? { "anthropic-workspace-id": id } : {};
+}
+
+/** A pasted key that cannot work here: an admin key, or one that belongs to another provider. */
+export function keyProblem(provider: Provider, key: string): "admin" | "other" | null {
+  if (key.startsWith("sk-ant-admin")) return "admin";
+  const owner: Provider | null = key.startsWith("sk-ant-")
+    ? "anthropic"
+    : key.startsWith("nvapi-")
+      ? "nvidia"
+      : key.startsWith("AIza")
+        ? "gemini"
+        : key.startsWith("sk-")
+          ? "openai"
+          : null;
+  return owner && owner !== provider ? "other" : null;
+}
 
 /**
  * Listing the models costs no tokens and proves the key (NVIDIA's list is public: a 200 there only
@@ -311,12 +363,26 @@ export function chatModels(provider: Provider, body: unknown): string[] {
 export function checkState(provider: Provider, e: unknown, listing = false): CheckState | null {
   const status = (e as { status?: unknown } | null)?.status;
   if (typeof status !== "number") return listing || isTimeout(e) ? "offline" : null;
+  if (provider === "anthropic" && status === 400) {
+    // Both are plain `invalid_request_error`s: only the message tells them apart.
+    const msg = e instanceof Error ? e.message : "";
+    if (msg.includes("anthropic-workspace-id")) return "workspace";
+    if (/credit balance/i.test(msg)) return "quota";
+  }
   // Gemini answers 400 (API_KEY_INVALID) to a bad key; on a question 400 can be anything else.
   if (status === 401 || status === 403 || (listing && provider === "gemini" && status === 400))
     return "invalid";
   if (status === 429) return "quota";
   if (status >= 500) return "offline";
   return listing ? "error" : null;
+}
+
+/** The provider's own explanation in an error body (`error.message`, or NVIDIA's `detail`). */
+export function errorDetail(body: unknown): string | undefined {
+  const b = body as { error?: { message?: unknown }; detail?: unknown } | null;
+  const msg = b?.error?.message ?? b?.detail;
+  if (typeof msg !== "string") return undefined;
+  return msg.replace(/\s+/g, " ").trim().slice(0, 300) || undefined;
 }
 
 /** List the provider's models with the stored key: the "Testar" button. Never throws. */
@@ -326,7 +392,7 @@ export async function testProvider(provider: Provider): Promise<ProviderCheck> {
     const k = await key(provider);
     const headers: Record<string, string> =
       provider === "anthropic"
-        ? { "x-api-key": k, "anthropic-version": "2023-06-01" }
+        ? { "x-api-key": k, "anthropic-version": "2023-06-01", ...workspaceHeader() }
         : provider === "gemini"
           ? { "x-goog-api-key": k }
           : { Authorization: `Bearer ${k}` };
@@ -336,12 +402,14 @@ export async function testProvider(provider: Provider): Promise<ProviderCheck> {
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
-      const e = new HttpError(res.status, `HTTP ${res.status}`);
+      const detail = errorDetail(await res.json().catch(() => null));
+      const e = new HttpError(res.status, detail ?? `HTTP ${res.status}`);
       return {
         state: checkState(provider, e, true) ?? "error",
         at,
         models: [],
         status: res.status,
+        detail,
       };
     }
     const models = chatModels(provider, await res.json().catch(() => null));
@@ -607,6 +675,7 @@ export class ClaudeChat {
     const client = new Anthropic({
       apiKey: await key("anthropic"),
       fetch: tauriFetch as unknown as typeof fetch,
+      defaultHeaders: workspaceHeader(),
       dangerouslyAllowBrowser: true, // key comes from the Credential Manager per request; transport is the Rust HTTP plugin
       maxRetries: 2,
     });

@@ -1,17 +1,56 @@
 import { expect, open, t, test } from "./fixtures";
+import { fakeTauri } from "./tauri-bridge";
 
 // Outside the app the backend answers null: every tab shows its honest empty state.
 
-test("providers: one card per provider, no key yet, model field", async ({ page }) => {
+test("providers: one card per provider, no key yet", async ({ page }) => {
   await open(page, "connections", t["connections.title"]);
   for (const p of ["anthropic", "openai", "gemini", "nvidia"]) {
     await expect(page.locator(`[data-provider="${p}"]`)).toBeVisible();
   }
   await expect(page.getByText(t["conn.prov.state.none"], { exact: true }).first()).toBeVisible();
-  await expect(page.getByLabel(t["ai.model"]).first()).toHaveValue("claude-opus-5-5");
-  // A model name the request code would refuse is flagged, not saved silently.
-  await page.getByLabel(t["ai.model"]).nth(2).fill("bad/model");
-  await expect(page.getByText(t["conn.prov.model_invalid"])).toBeVisible();
+});
+
+test("providers: real logos and a step by step that is open while there is no key", async ({ page }) => {
+  await open(page, "connections", t["connections.title"]);
+  const claude = page.locator('[data-provider="anthropic"]');
+  await expect(claude.locator("header img")).toBeVisible();
+  await expect(claude.getByText(t["conn.prov.steps.anthropic.3"])).toBeVisible();
+  await expect(claude.getByTitle("https://platform.claude.com/keys/api-keys")).toBeVisible();
+  await expect(page.locator('[data-provider="openai"] header img')).toBeVisible();
+});
+
+test("providers: an organization key gets two ways out, not an HTTP 400", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "g2boost.ai.checks",
+      JSON.stringify({ anthropic: { state: "workspace", at: Date.now(), models: [], status: 400 } }),
+    ),
+  );
+  await fakeTauri(page, {
+    route: "connections",
+    tab: "providers",
+    answers: { ai_key_status: { anthropic: true, openai: false, gemini: false, nvidia: false } },
+  });
+  await page.goto("/");
+  const claude = page.locator('[data-provider="anthropic"]');
+  await expect(claude.getByText(t["conn.prov.state.workspace"])).toBeVisible();
+  await expect(claude.getByRole("heading", { name: t["conn.prov.ws.new"] })).toBeVisible();
+  const id = claude.getByLabel(t["conn.prov.ws.label"]);
+  const use = claude.getByRole("button", { name: t["conn.prov.ws.use"] });
+  await id.fill("default");
+  await expect(claude.getByText(t["conn.prov.ws.invalid"])).toBeVisible();
+  await expect(use).toBeDisabled();
+  await id.fill("wrkspc_01AbCdEf");
+  await use.click();
+  expect(await page.evaluate(() => localStorage.getItem("g2boost.ai.workspace.anthropic"))).toBe(
+    "wrkspc_01AbCdEf",
+  );
+  // With a key there is a model to pick; a name the request code would refuse is flagged.
+  const model = claude.getByLabel(t["ai.model"]);
+  await expect(model).toHaveValue("claude-opus-5-5");
+  await model.fill("bad/model");
+  await expect(claude.getByText(t["conn.prov.model_invalid"])).toBeVisible();
 });
 
 test("skills: empty state, pasting an invalid skill shows why", async ({ page }) => {

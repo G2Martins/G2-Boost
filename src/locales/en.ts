@@ -357,14 +357,10 @@ export const en = {
   "ai.provider.openai": "ChatGPT",
   "ai.provider.gemini": "Gemini",
   "ai.provider.nvidia": "NVIDIA",
-  "ai.key.placeholder.nvidia": "nvapi-…",
   "ai.web.unavailable": "No web with this provider",
   "ai.model": "Model",
   "ai.key.stored": "Key stored in the Windows vault",
   "ai.key.none": "No key saved",
-  "ai.key.placeholder.anthropic": "sk-ant-…",
-  "ai.key.placeholder.openai": "sk-…",
-  "ai.key.placeholder.gemini": "AIza…",
   "ai.key.save": "Save",
   "ai.key.delete": "Remove key",
   "ai.key.invalid": "Invalid key (empty, with spaces or too long).",
@@ -663,7 +659,7 @@ export const en = {
   "claude.hint":
     "Through Claude Desktop, Cowork or Claude Code, usage counts against your plan (Pro or Max), with no per-token charge. The chat inside G2 Boost still uses an API key: Anthropic does not allow third-party apps to use the plan login.",
   "claude.client.desktop": "Claude Desktop and Cowork",
-  "claude.client.code": "Claude Code",
+  "claude.client.code": "Claude Code (terminal and extension)",
   "claude.state.on": "Connected",
   "claude.state.off": "Not connected",
   "claude.state.elsewhere": "Points to another install",
@@ -678,9 +674,10 @@ export const en = {
   "claude.confirm.after.desktop":
     "Afterwards, quit Claude Desktop from the tray (Quit) and open it again.",
   "claude.confirm.after.code":
-    "Applies to new Claude Code sessions. If one is open now, close it first so it does not rewrite the file.",
+    "Applies to new conversations, in the terminal and in the VS Code and Cursor extension, which read the same file. If one is open now, close it first so it does not rewrite the file.",
   "claude.done.desktop": "Done. Quit and reopen Claude Desktop to see G2 Boost.",
-  "claude.done.code": "Done. Start a new Claude Code session.",
+  "claude.done.code":
+    "Done. Open a new Claude Code conversation and type /mcp to see g2boost. It covers the terminal and the VS Code and Cursor extension.",
   "claude.removed": "Removed.",
   "claude.missing": "This Claude app was not found on this PC.",
   "claude.error.unreadable":
@@ -4485,9 +4482,73 @@ export const en = {
   "conn.luli.ask.mcp": "Are the MCP servers on this PC safe? Does any deserve a closer look?",
   "conn.luli.ask.connect": "How do I use G2 Boost from Claude, Cursor or VS Code?",
   "conn.prov.intro":
-    "Each provider uses its own key, kept in the Windows Credential Manager. Test lists the account's models, spending no credits, and shows whether the key works.",
+    "Choose who answers for Luli. The key stays in the Windows Credential Manager, and testing spends no credits.",
+  "conn.prov.cost.paid": "Pay as you go",
+  "conn.prov.cost.free": "Has a free option",
+  "conn.prov.guide": "How to get the key",
+  "conn.prov.open_page": "Open page",
+  "conn.prov.paste": "Paste the key here",
+  "conn.prov.paste_new": "Paste a new key to replace it",
+  "conn.prov.key_admin":
+    "This is an admin key: it manages the account and cannot talk to Claude. Create a regular API key.",
+  "conn.prov.key_other": "This key looks like another provider's, not {provider}'s.",
+  "conn.prov.steps.anthropic.1": "Open the keys page",
+  "conn.prov.steps.anthropic.1.d":
+    "Sign in with a Claude Console account. It is separate from the claude.ai subscription.",
+  "conn.prov.steps.anthropic.2": "Click Create key",
+  "conn.prov.steps.anthropic.2.d":
+    "Give it a name, such as G2 Boost, and choose under Expires how long it lasts. After that date, just create another.",
+  "conn.prov.steps.anthropic.3": "Under Scope, choose Default",
+  "conn.prov.steps.anthropic.3.d":
+    "With Organization, the key only answers if you also enter the workspace.",
+  "conn.prov.steps.anthropic.4": "Check the balance",
+  "conn.prov.steps.anthropic.4.d": "Without credit in the account, Luli cannot answer.",
+  "conn.prov.steps.anthropic.5": "Copy the key, paste it here and save",
+  "conn.prov.steps.anthropic.5.d":
+    "The site shows the key only once. The test runs by itself when you save.",
+  "conn.prov.steps.openai.1": "Open the keys page",
+  "conn.prov.steps.openai.1.d": "Sign in with an OpenAI API platform account.",
+  "conn.prov.steps.openai.2": "Click Create new secret key",
+  "conn.prov.steps.openai.2.d":
+    "Give it a name, choose the project and leave the permission on All.",
+  "conn.prov.steps.openai.3": "Check the balance",
+  "conn.prov.steps.openai.3.d": "API credit is separate from the ChatGPT subscription.",
+  "conn.prov.steps.openai.4": "Copy the key, paste it here and save",
+  "conn.prov.steps.openai.4.d":
+    "The site shows the key only once. The test runs by itself when you save.",
+  "conn.prov.steps.gemini.1": "Open the keys page",
+  "conn.prov.steps.gemini.1.d": "Sign in to AI Studio with your Google account.",
+  "conn.prov.steps.gemini.2": "Click Create API key",
+  "conn.prov.steps.gemini.2.d":
+    "Accept the suggested project. If your key is old and stopped working, create another: Google blocked the unrestricted ones.",
+  "conn.prov.steps.gemini.3": "Copy the key, paste it here and save",
+  "conn.prov.steps.gemini.3.d": "The test runs by itself when you save.",
+  "conn.prov.steps.nvidia.1": "Open the keys page",
+  "conn.prov.steps.nvidia.1.d": "Create the free account. NVIDIA may ask you to verify it first.",
+  "conn.prov.steps.nvidia.2": "Click Generate API Key",
+  "conn.prov.steps.nvidia.2.d": "Give it a name and choose how long it lasts.",
+  "conn.prov.steps.nvidia.3": "Copy the key, paste it here and save",
+  "conn.prov.steps.nvidia.3.d":
+    "It starts with nvapi. The first question to Luli confirms that it works.",
+  "conn.prov.state.workspace": "Workspace missing",
+  "conn.prov.ws.why":
+    "The key works, but it covers the whole organization. Claude needs to know which workspace to use. Pick one way:",
+  "conn.prov.ws.new": "Create another key",
+  "conn.prov.ws.recommended": "Simplest",
+  "conn.prov.ws.new.d":
+    "When creating it, change Scope from Organization to Default. Then paste the new key below.",
+  "conn.prov.ws.keep": "Keep this key",
+  "conn.prov.ws.keep.d":
+    "Copy the code in the ID column, on the Default workspace row, and paste it here.",
+  "conn.prov.ws.label": "Workspace ID",
+  "conn.prov.ws.use": "Use and test",
+  "conn.prov.ws.invalid": "The ID starts with wrkspc_ followed by letters and numbers only.",
+  "conn.prov.ws.using": "Workspace",
+  "conn.prov.ws.forget": "Remove",
+  "ai.error.workspace":
+    "Your Claude key covers the whole organization and no workspace was named. Fix it in Connections, on the Claude card.",
   "conn.prov.active": "Used by Luli",
-  "conn.prov.use": "Use with Luli",
+  "conn.prov.use": "Use in Luli",
   "conn.prov.state.none": "No key",
   "conn.prov.state.unchecked": "Key saved, not tested yet",
   "conn.prov.state.testing": "Testing…",
@@ -4497,30 +4558,26 @@ export const en = {
   "conn.prov.state.quota": "Out of quota for now",
   "conn.prov.state.offline": "No connection",
   "conn.prov.state.error": "Provider error (HTTP {status})",
-  "conn.prov.state.ok.hint": "The provider accepted the key.",
   "conn.prov.state.unverified.hint":
     "This provider's model list is public: the key is checked on the first question.",
   "conn.prov.state.invalid.hint":
-    "The provider refused the key. Check that it was copied whole, or create another.",
+    "The provider refused the key. Check that it was copied whole and has not expired, or create another.",
   "conn.prov.state.quota.hint":
     "Usage limit or account quota reached. On the free tier the quota comes back by itself; on a paid plan, check the balance.",
   "conn.prov.state.offline.hint":
     "The provider did not answer: no internet, service down or blocked on the network.",
-  "conn.prov.state.error.hint": "Unexpected answer from the provider. Try again later.",
-  "conn.prov.checked": "checked {when}",
-  "conn.prov.web.yes": "With web search",
-  "conn.prov.web.no": "No web search",
+  "conn.prov.state.error.hint": "The provider answered with an error. Its message is below.",
+  "conn.prov.web.yes": "Web search",
   "conn.prov.test": "Test",
   "conn.prov.key_label": "{provider} API key",
   "conn.prov.replace": "Replace",
   "conn.prov.get.anthropic":
-    "Pay per use on the API account (a Pro or Max subscription gives no key). Create the key at",
+    "You pay for what you use in the Console account. A Claude Pro or Max subscription does not include a key.",
   "conn.prov.get.openai":
-    "Pay per use on the API account (the app subscription gives no key). Create the key at",
+    "You pay for what you use in the API platform account. A ChatGPT subscription does not include a key.",
   "conn.prov.get.gemini":
-    "Has a free tier, no card. On it Google may use the questions for training; G2 Boost only sends data without names or serial numbers. Create the key at",
-  "conn.prov.get.nvidia": "Free catalog for testing, no web search. Create the key at",
-  "conn.prov.keys_page": "keys page",
+    "Free, no card, with a daily limit. On the free tier Google may use the questions for training; G2 Boost only sends data without names or serial numbers.",
+  "conn.prov.get.nvidia": "Free catalog for testing, with a limit per minute. No web search.",
   "conn.prov.default": "default",
   "conn.prov.custom": "Other model…",
   "conn.prov.list": "List",
@@ -4623,12 +4680,12 @@ export const en = {
     "VS Code's mcp.json has comments or another format, so I left it alone. Copy the manual setup below into the file.",
   "conn.connect.missing": "This app was not found on this PC.",
   "claude.client.cursor": "Cursor",
-  "claude.client.vscode": "VS Code",
+  "claude.client.vscode": "VS Code (agent mode)",
   "claude.done.cursor": "Done. Restart Cursor and enable g2boost in its MCP settings.",
   "claude.done.vscode": "Done. In VS Code, g2boost shows in the MCP servers list; start it there.",
   "claude.confirm.after.cursor": "Then restart Cursor so it reads the file.",
   "claude.confirm.after.vscode":
-    "VS Code reads the file by itself; the server shows in agent mode's MCP list.",
+    "This is for VS Code's own agent mode. The Claude Code extension uses another file: for it, connect Claude Code.",
 
   // ── r11:ram ──
   "ram.title": "Memory right now",

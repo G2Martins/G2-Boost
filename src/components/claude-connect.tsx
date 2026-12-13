@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Copy, Plug } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { useErrorText } from "@/components/elevate-button";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { Badge, Button, Card, CardTitle, Modal } from "@/components/ui/primitives";
 import { backend, type ClaudeClient, type ClaudeTarget, inTauri } from "@/lib/backend";
 import { useI18n } from "@/lib/i18n";
@@ -107,6 +108,7 @@ export function ClaudeConnectCard({ style }: { style?: CSSProperties }) {
           return (
             <li key={c} className="rounded-md border border-border bg-background/50 p-2.5">
               <div className="flex flex-wrap items-center gap-2">
+                <BrandIcon id={c} name={t(`claude.client.${c}` as const)} className="size-6" />
                 <span className="font-display text-[13px] font-semibold tracking-wide">
                   {t(`claude.client.${c}` as const)}
                 </span>

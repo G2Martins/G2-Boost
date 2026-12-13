@@ -1,6 +1,6 @@
 # Conexões: provedores de IA, skills da Luli, MCP nos dois sentidos
 
-**Última revisão:** 2026-11-20 (rodada 11, bloco A4) · Status: **implementado**, verificado por testes (Rust, bun, Playwright) e pelo MCP de desenvolvimento contra os configs reais da máquina do dono; **não** testado clicando no app instalado (ver §6).
+**Última revisão:** 2026-12-13 (rodada 12: logos, passo a passo, espaço de trabalho do Claude) · 2026-11-20 (rodada 11, bloco A4) · Status: **implementado**, verificado por testes (Rust, bun, Playwright) e pelo MCP de desenvolvimento contra os configs reais da máquina do dono; **não** testado clicando no app instalado (ver §6).
 
 Pedido do dono (2026-11-20): melhorar urgentemente as conexões da Luli e o que ela precisa para configurar; colar skills como nas telas de Skills/Extensões dos apps de IA; MCP para apps do Windows e um mapa das funções MCP locais do PC. **Decisão do dono:** escopo "hub + mapa": o G2 Boost ganha tools e a Luli vê o mapa de MCPs locais **só leitura**; o app **nunca** executa servidor MCP de terceiros.
 
@@ -8,7 +8,7 @@ Código: página `src/pages/connections.tsx` (rota `connections`, grupo Sistema)
 
 ## 1. Provedores de IA (aba Provedores)
 
-Um card por provedor (Claude, ChatGPT, Gemini, NVIDIA): LED + estado, hora da última checagem, chave (Cofre do Windows, igual antes), modelo, se tem pesquisa na web, link para criar a chave e "Usar com a Luli".
+Um card por provedor (Claude, ChatGPT, Gemini, NVIDIA): logo real (`BrandIcon`), custo (pago por uso / tem opção grátis), pesquisa na web, LED + estado, hora da última checagem, **passo a passo numerado** para conseguir a chave (`STEPS` em `providers.tsx`, com o botão de cada página; aberto enquanto não há chave), chave (Cofre do Windows), modelo (só com chave salva) e "Usar na Luli".
 
 | Estado | Quando |
 |---|---|
@@ -20,7 +20,12 @@ Um card por provedor (Claude, ChatGPT, Gemini, NVIDIA): LED + estado, hora da ú
 | Chave inválida | 401/403 (e 400 do Gemini na lista, que é o `API_KEY_INVALID`) |
 | Sem cota agora | 429 |
 | Sem conexão | erro de rede, timeout ou 5xx |
-| Erro do provedor (HTTP n) | outro status na lista |
+| Falta o espaço de trabalho | Claude: 400 que cita `anthropic-workspace-id` (ver abaixo) |
+| Erro do provedor (HTTP n) | outro status na lista; a mensagem do provedor (`error.message`, até 300 caracteres) aparece embaixo |
+
+**Chave do Claude com escopo Organização (2026-12).** O Console passou a criar chaves em `platform.claude.com/keys/api-keys` com um campo Escopo: um espaço de trabalho ou a organização inteira. A chave de organização recusa todo pedido sem o cabeçalho `anthropic-workspace-id` (HTTP 400), inclusive a lista de modelos. O card mostra dois caminhos: criar outra chave com Escopo = Default (recomendado) ou colar o `wrkspc_…` da página de espaços de trabalho. O id fica em `localStorage` (`g2boost.ai.workspace.anthropic`; não é segredo), validado por `validWorkspace` antes de virar cabeçalho, e some ao trocar a chave.
+
+**Chave colada no card errado** (`keyProblem`, pelo prefixo) e chave de administrador (`sk-ant-admin…`) são recusadas antes de ir para o Cofre. Prefixo desconhecido passa: os formatos mudam.
 
 - **Testar não gasta token:** lista os modelos. URLs `GET` exatas na allowlist do `tauri-plugin-http` (`capabilities/default.json`): `https://api.anthropic.com/v1/models` (`x-api-key` + `anthropic-version`), `https://api.openai.com/v1/models`, `https://generativelanguage.googleapis.com/v1beta/models` (`x-goog-api-key`), `https://integrate.api.nvidia.com/v1/models`. Sem query string (primeira página de cada API basta para o seletor).
 - **Salvar uma chave testa na hora.** Trocar a chave apaga a checagem antiga. As perguntas reais também atualizam o estado (`checkState` em `luli.tsx`: resposta = Funcionando; 401/403 = inválida; 429 = sem cota; um 400 numa pergunta não diz nada sobre a chave).
@@ -67,9 +72,10 @@ O card virou "Conectar o G2 Boost aos apps de IA": Claude Desktop/Cowork, Claude
 
 - Rust: `skills::tests` (formato aberto, CRLF/BOM/aspas/blocos, 13 cabeçalhos hostis, nomes inválidos e reservados, limites em bytes e caracteres, arquivo adulterado), `mcpmap::tests` (seis apps num sandbox, segredos em args/env/headers/URL/caminho de projeto nunca aparecem em nenhuma saída, JSONC, JSON inválido, > 4 MB, symlink quando o Windows deixa criar, PATH com `.cmd`), `claude_connect::tests::vscode_and_cursor_shapes`.
 - bun: `tests/skill-zip.test.ts` (stored + deflate, só a raiz, `../` e afins ignorados, bomba com tamanho mentiroso, zip cortado, criptografado, deflate corrompido); `tests/ai.test.ts` (bloco `<skills>` escapado e abaixo de SAFETY, orçamento com 3 corpos grandes e com 30 descrições longas, `chatModels`, `validModel`, `checkState`).
-- e2e `e2e/connections.spec.ts`: quatro cards sem chave, modelo inválido sinalizado, Skills vazio + colar sem cabeçalho e sem descrição mostram o erro, aba MCP com o card de conectar e o mapa vazio, reduced-motion.
+- e2e `e2e/connections.spec.ts`: quatro cards sem chave com logo e passo a passo, chave de organização com os dois caminhos e o id validado, modelo inválido sinalizado, Skills vazio + colar sem cabeçalho e sem descrição mostram o erro, aba MCP com o card de conectar e o mapa vazio, reduced-motion.
 - Real (2026-11-20): `get_mcp_servers` pelo `g2boost-mcp` de desenvolvimento contra os configs do dono listou Claude Desktop e Claude Code (servidores http só com host, `npx.cmd` com selo de download, um `uvx` fora do PATH marcado como não encontrado, o próprio G2 Boost marcado).
 - App de debug (2026-11-20, `G2BOOST_DATA_DIR` isolado, rota Conexões): aba MCP com os 15 servidores reais em 2 apps (o Claude Code aparece como "aponta para outra instalação" porque o exe de debug não é o instalado: esperado), aba Skills listando skills semeadas no `skills.json` (comandos `mcp_map` e `skills_list` ponta a ponta).
+- 2026-12-13: `gpt-5` foi desligado pela OpenAI em 2026-12-11; padrão agora `gpt-6.2-sol`. Modelo salvo que está em `RETIRED_MODELS` volta para o padrão ao abrir.
 - Códigos de erro conferidos com chave falsa (curl, 2026-11-20): Claude 401, OpenAI 401, Gemini 400 `API key not valid`, NVIDIA 200 mesmo com chave inválida (por isso "Serviço respondeu"). A lista da NVIDIA traz modelos que não conversam (`starcoder`, `gliner`, detector): filtrados. O padrão antigo `moonshotai/kimi-k2.6` saiu da lista pública da NVIDIA; desde 2026-11-20 o padrão é `moonshotai/kimi-k3.1-pro` (conferido na lista pública, sem chave).
 
 ## 6. Não verificado / pendente

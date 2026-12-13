@@ -19,6 +19,7 @@ import { LuliInstructionsCard, LuliMemoryCard, LuliSidebar } from "@/components/
 import { LuliThinking, TypeText } from "@/components/luli-typing";
 import { ExternalLink } from "@/components/safe-markdown";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { Badge, Button, Card, CardTitle } from "@/components/ui/primitives";
 import { cleanupName, TWEAKS, tweakName } from "@/data/catalogs";
 import { type Answer, isTrustedSource, PROVIDERS } from "@/lib/ai";
@@ -331,16 +332,17 @@ export function AiPage() {
                       type="button"
                       onClick={() => luli.switchProvider(p)}
                       className={cn(
-                        "rounded-md px-2 py-2 font-display text-[12px] font-semibold tracking-wide transition-colors",
+                        "flex items-center justify-center gap-1.5 rounded-md px-2 py-2 font-display text-[12px] font-semibold tracking-wide transition-colors",
                         provider === p
                           ? "bg-primary/15 text-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.45)]"
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >
+                      <BrandIcon id={p} name={p} className="size-4" />
                       {t(`ai.provider.${p}` as const)}
                       <span
                         className={cn(
-                          "ml-1.5 inline-block size-1.5 rounded-full align-middle",
+                          "size-1.5 shrink-0 rounded-full",
                           keys[p] ? "bg-success" : "bg-muted-foreground/40",
                         )}
                         aria-hidden

@@ -29,6 +29,7 @@ export function ConnectionsPage() {
       backend
         .skillsTakeDrop()
         .then((b) => {
+          if (!b) return;
           setTab("skills");
           setDropped(b);
         })

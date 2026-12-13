@@ -32,6 +32,8 @@ import {
   PROVIDERS,
   type Provider,
   type ProviderCheck,
+  RETIRED_MODELS,
+  setClaudeWorkspace,
   systemPrompt,
   type Turn,
   testProvider,
@@ -62,7 +64,15 @@ const LS_PROVIDER = "g2boost.ai.provider";
 /** Last key check per provider (state, time, listed models): a per-viewer convenience. */
 const LS_CHECKS = "g2boost.ai.checks";
 type Checks = Partial<Record<Provider, ProviderCheck>>;
-const STATES: CheckState[] = ["ok", "unverified", "invalid", "quota", "offline", "error"];
+const STATES: CheckState[] = [
+  "ok",
+  "unverified",
+  "invalid",
+  "workspace",
+  "quota",
+  "offline",
+  "error",
+];
 function readChecks(): Checks {
   try {
     const raw = JSON.parse(readLs(LS_CHECKS) ?? "{}") as Record<string, ProviderCheck>;
@@ -78,6 +88,7 @@ function readChecks(): Checks {
             ? c.models.filter((m): m is string => typeof m === "string").slice(0, 200)
             : [],
           status: typeof c.status === "number" ? c.status : undefined,
+          detail: typeof c.detail === "string" ? c.detail.slice(0, 300) : undefined,
         };
     }
     return out;
@@ -99,6 +110,11 @@ function writeLs(k: string, v: string) {
   } catch {
     /* storage unavailable */
   }
+}
+
+function savedModel(p: Provider): string {
+  const v = readLs(lsModel(p));
+  return v && !RETIRED_MODELS.has(v) ? v : DEFAULT_MODELS[p];
 }
 
 /* ---------------- page snapshots ---------------- */
@@ -168,12 +184,10 @@ function useLuliState() {
     return v && (PROVIDERS as string[]).includes(v) ? (v as Provider) : "anthropic";
   });
   const [models, setModels] = useState<Record<Provider, string>>(() => ({
-    anthropic: readLs(lsModel("anthropic")) || DEFAULT_MODELS.anthropic,
-    openai: readLs(lsModel("openai")) || DEFAULT_MODELS.openai,
-    // gemini-2.5-* are closed to new API users: an old saved default falls back to the new one.
-    gemini:
-      (readLs(lsModel("gemini")) ?? "").replace(/^gemini-2\.5-pro$/, "") || DEFAULT_MODELS.gemini,
-    nvidia: readLs(lsModel("nvidia")) || DEFAULT_MODELS.nvidia,
+    anthropic: savedModel("anthropic"),
+    openai: savedModel("openai"),
+    gemini: savedModel("gemini"),
+    nvidia: savedModel("nvidia"),
   }));
   const [keys, setKeys] = useState<Record<string, boolean>>({});
   const [context, setContext] = useState<string | null>(null);
@@ -435,6 +449,7 @@ function useLuliState() {
     async (p: Provider, value: string): Promise<string | null> => {
       try {
         await backend.aiKeySet(p, value);
+        if (p === "anthropic") setClaudeWorkspace(""); // it belonged to the old key
         setKeys((k) => ({ ...k, [p]: true }));
         recordCheck(p, null); // a new key: the old check says nothing about it
         return null;
@@ -547,11 +562,13 @@ function useLuliState() {
                 ? t("ai.key.missing")
                 : msg === "empty_response"
                   ? t("ai.error.empty")
-                  : isQuota(e)
-                    ? t("ai.error.quota", { error: msg })
-                    : msg === "busy" || isBusy(e)
-                      ? t("ai.error.busy")
-                      : t("ai.error.generic", { error: msg });
+                  : state === "workspace"
+                    ? t("ai.error.workspace")
+                    : isQuota(e) || state === "quota"
+                      ? t("ai.error.quota", { error: msg })
+                      : msg === "busy" || isBusy(e)
+                        ? t("ai.error.busy")
+                        : t("ai.error.generic", { error: msg });
           setMessages((m) => [...m, { role: "assistant", text: "", error: text }]);
         }
         claude.current = null; // start clean after a failed Claude turn (history stays append-only)
