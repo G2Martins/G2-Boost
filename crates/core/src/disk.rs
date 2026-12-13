@@ -503,6 +503,16 @@ pub struct RecycleOutcome {
     pub recycled: u32,
     pub bytes: u64,
     pub failed: u32,
+    /// Of the failed ones, those a program has open.
+    pub in_use: Vec<InUse>,
+}
+
+/// Something that stayed because programs have it, or something inside it, open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct InUse {
+    pub path: String,
+    /// The names the programs give themselves (file name when they give none).
+    pub by: Vec<String>,
 }
 
 /// Detach the node at `ids` and subtract its size/count from every ancestor.
@@ -555,7 +565,8 @@ pub fn recycle(root: &mut Node, selection: &[Vec<u32>]) -> Result<RecycleOutcome
     let t0 = Instant::now();
     let (rc, aborted) = shell_recycle(&paths);
     // Whatever is gone now was recycled (some items may be in use or the user cancelled).
-    let mut out = RecycleOutcome { recycled: 0, bytes: 0, failed: 0 };
+    let in_use = if aborted { Vec::new() } else { in_use(&paths) };
+    let mut out = RecycleOutcome { recycled: 0, bytes: 0, failed: 0, in_use };
     let mut order: Vec<(usize, &Vec<u32>)> = sel.iter().enumerate().collect();
     order.sort_by(|a, b| b.1.cmp(a.1));
     for (i, ids) in order {
@@ -582,7 +593,7 @@ pub fn recycle(root: &mut Node, selection: &[Vec<u32>]) -> Result<RecycleOutcome
             }],
         });
     }
-    if rc != 0 && out.recycled == 0 && !aborted {
+    if rc != 0 && out.recycled == 0 && !aborted && out.in_use.is_empty() {
         return Err(RecycleError::Shell(rc));
     }
     Ok(out)
@@ -624,11 +635,12 @@ pub fn recycle_validated(paths: &[PathBuf], trigger: &str) -> RecycleOutcome {
     let t0 = Instant::now();
     // Measured before (a folder's size is gone with it); only what actually left is counted.
     let sizes: Vec<u64> = paths.iter().map(|p| size_of_path(p)).collect();
-    let (_rc, _aborted) = shell_recycle(paths);
+    let (_rc, aborted) = shell_recycle(paths);
     let left: Vec<bool> = paths.iter().map(|p| fs::symlink_metadata(p).is_err()).collect();
     let gone = left.iter().filter(|g| **g).count() as u32;
     let bytes = sizes.iter().zip(&left).filter(|(_, g)| **g).map(|(s, _)| s).sum();
-    let out = RecycleOutcome { recycled: gone, bytes, failed: paths.len() as u32 - gone };
+    let in_use = if aborted { Vec::new() } else { in_use(paths) };
+    let out = RecycleOutcome { recycled: gone, bytes, failed: paths.len() as u32 - gone, in_use };
     if gone > 0 {
         crate::cleanup::record_run(&crate::cleanup::RunRecord {
             at: crate::registry::now_unix(),
@@ -664,8 +676,33 @@ fn size_of_path(p: &Path) -> u64 {
 /// Returns (code, user aborted). Every path is pinned again right before the call and held open
 /// through it: one that became a link, or is now reached through one, since the caller checked it
 /// is left out (it stays, so callers count it as failed).
+///
+/// Elevated, Windows' own error windows are off: for a folder some program has open they ask for an
+/// administrator's permission, which we already have, and hold the whole batch until answered. What
+/// cannot go stays, the rest goes, and [`in_use`] names the program. Not elevated they stay on:
+/// that window is how Windows offers the UAC prompt for a folder that does need it.
 pub(crate) fn shell_recycle(paths: &[PathBuf]) -> (i32, bool) {
-    use windows::Win32::UI::Shell::{FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_WANTNUKEWARNING, SHFILEOPSTRUCTW, SHFileOperationW};
+    shell_delete(paths, crate::system::is_elevated())
+}
+
+/// Quiet, Windows drops the rest of a batch at the first item it cannot move: what is left then
+/// goes one by one, so one held folder does not keep the others.
+fn shell_delete(paths: &[PathBuf], quiet: bool) -> (i32, bool) {
+    let (rc, aborted) = shell_op(paths, quiet);
+    if quiet && rc != 0 && !aborted && paths.len() > 1 {
+        for p in paths.iter().filter(|p| fs::symlink_metadata(p).is_ok()) {
+            if shell_op(std::slice::from_ref(p), true).1 {
+                return (rc, true);
+            }
+        }
+    }
+    (rc, aborted)
+}
+
+fn shell_op(paths: &[PathBuf], quiet: bool) -> (i32, bool) {
+    use windows::Win32::UI::Shell::{
+        FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_WANTNUKEWARNING, SHFILEOPSTRUCTW, SHFileOperationW,
+    };
     use windows::core::PCWSTR;
     let pinned: Vec<(&PathBuf, crate::safety::Pinned)> = paths.iter().filter_map(|p| Some((p, crate::safety::pin(p).ok()?))).collect();
     if pinned.is_empty() {
@@ -682,12 +719,103 @@ pub(crate) fn shell_recycle(paths: &[PathBuf]) -> (i32, bool) {
     let mut op = SHFILEOPSTRUCTW {
         wFunc: FO_DELETE,
         pFrom: PCWSTR(from.as_ptr()),
-        fFlags: (FOF_ALLOWUNDO.0 | FOF_NOCONFIRMATION.0 | FOF_WANTNUKEWARNING.0) as u16,
+        fFlags: (FOF_ALLOWUNDO.0 | FOF_NOCONFIRMATION.0 | FOF_WANTNUKEWARNING.0 | if quiet { FOF_NOERRORUI.0 } else { 0 }) as u16,
         ..Default::default()
     };
     // SAFETY: `from` outlives the call; the struct is fully initialised.
     let rc = unsafe { SHFileOperationW(&mut op) };
     (rc, op.fAnyOperationsAborted.as_bool())
+}
+
+#[link(name = "ntdll")]
+unsafe extern "system" {
+    fn NtQueryInformationFile(
+        file: windows::Win32::Foundation::HANDLE,
+        io: *mut [usize; 2],
+        info: *mut std::ffi::c_void,
+        len: u32,
+        class: i32,
+    ) -> windows::Win32::Foundation::NTSTATUS;
+}
+const FILE_PROCESS_IDS_USING_FILE_INFORMATION: i32 = 47;
+
+/// Processes, other than this one, with this very file or folder open. Windows answers it for any
+/// handle, folders included (the Restart Manager only knows files).
+fn pids_using(p: &Path) -> Vec<usize> {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    use windows::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES};
+    let flags = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
+    let Ok(f) = fs::OpenOptions::new().access_mode(FILE_READ_ATTRIBUTES.0).custom_flags(flags).open(p) else {
+        return Vec::new();
+    };
+    // FILE_PROCESS_IDS_USING_FILE_INFORMATION: a count, then that many pids, all pointer-sized here.
+    let mut buf = [0usize; 256];
+    let mut io = [0usize; 2];
+    let h = windows::Win32::Foundation::HANDLE(f.as_raw_handle());
+    // SAFETY: `h` is owned by `f`, alive for the call; both buffers are passed with their real size.
+    let status = unsafe { NtQueryInformationFile(h, &mut io, buf.as_mut_ptr().cast(), size_of_val(&buf) as u32, FILE_PROCESS_IDS_USING_FILE_INFORMATION) };
+    if status.is_err() {
+        return Vec::new();
+    }
+    let n = (buf[0] & 0xFFFF_FFFF).min(buf.len() - 1);
+    buf[1..=n].iter().copied().filter(|&pid| pid != std::process::id() as usize).collect()
+}
+
+/// Of `paths`, the ones still there that a program has open, with the program's name. Windows moves
+/// no folder while anything inside is open, so what is inside is asked too: folders first (a working
+/// folder, a watched one), then programs and libraries, then the rest, nearest the top first.
+// ponytail: stops at the first programs found and at 4 s in all (each question walks every handle
+// in Windows); past that the item only counts as failed.
+pub(crate) fn in_use(paths: &[PathBuf]) -> Vec<InUse> {
+    let deadline = Instant::now() + std::time::Duration::from_secs(4);
+    let mut out = Vec::new();
+    for p in paths.iter().filter(|p| fs::symlink_metadata(p).is_ok()) {
+        let mut pids: Vec<usize> = Vec::new();
+        for some in inside(p, deadline).chunks(32) {
+            if Instant::now() > deadline {
+                break;
+            }
+            pids = some.par_iter().flat_map_iter(|q| pids_using(q)).collect();
+            if !pids.is_empty() {
+                break;
+            }
+        }
+        let mut by: Vec<String> = pids.iter().filter_map(|&pid| program_name(pid as u32)).collect();
+        by.sort();
+        by.dedup();
+        if !by.is_empty() {
+            out.push(InUse { path: p.to_string_lossy().into_owned(), by });
+        }
+    }
+    out
+}
+
+/// `p` and everything below it (links not followed), in the order [`in_use`] asks.
+fn inside(p: &Path, deadline: Instant) -> Vec<PathBuf> {
+    let mut all = vec![(0u8, p.to_path_buf())];
+    let mut dirs = std::collections::VecDeque::from([p.to_path_buf()]);
+    while let Some(d) = dirs.pop_front()
+        && Instant::now() < deadline
+    {
+        for e in fs::read_dir(&d).into_iter().flatten().flatten() {
+            let Ok(md) = e.metadata() else { continue };
+            let path = e.path();
+            if md.is_dir() && !crate::safety::is_reparse(&md) {
+                dirs.push_back(path.clone());
+                all.push((0, path));
+            } else {
+                let code = path.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe") || x.eq_ignore_ascii_case("dll"));
+                all.push((if code { 1 } else { 2 }, path));
+            }
+        }
+    }
+    all.sort_by_key(|(rank, _)| *rank); // stable: nearest the top stays first
+    all.into_iter().map(|(_, p)| p).collect()
+}
+
+fn program_name(pid: u32) -> Option<String> {
+    let exe = crate::overlay::image_path(pid)?;
+    crate::icons::exe_description(&exe).or_else(|| Some(Path::new(&exe).file_name()?.to_string_lossy().into_owned()))
 }
 
 /// Open Explorer with the item selected (shell API, no `explorer.exe` spawn).
@@ -983,6 +1111,142 @@ mod tests {
         let out = recycle(&mut tree, &[vec![2], vec![0, 1]]).unwrap(); // root.bin + a/one.bin
         assert_eq!((out.recycled, out.bytes, out.failed), (2, 3100, 0));
         assert!(!dir.join("root.bin").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Not a test: the other program of the two below (this binary again, started inside a folder).
+    #[test]
+    #[ignore]
+    fn hold_a_folder() {
+        if std::env::var_os("G2BOOST_TEST_HOLD").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(60));
+        }
+    }
+
+    fn held(dir: &Path) -> std::process::Child {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "disk::tests::hold_a_folder"])
+            .env("G2BOOST_TEST_HOLD", "1")
+            .current_dir(dir)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        for _ in 0..50 {
+            if pids_using(dir).contains(&(child.id() as usize)) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        child
+    }
+
+    #[test]
+    fn names_the_program_inside_a_folder() {
+        let dir = std::env::temp_dir().join(format!("g2boost-scan-{}-inuse", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join(r"busy\bin")).unwrap();
+        fs::create_dir_all(dir.join(r"free\bin")).unwrap();
+        let mut other = held(&dir.join(r"busy\bin"));
+        let found = in_use(&[dir.join("busy"), dir.join("free"), dir.join("gone")]);
+        let _ = other.kill();
+        let _ = other.wait();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].path.ends_with("busy"));
+        assert!(found[0].by[0].starts_with("g2boost_core"), "{found:?}");
+        assert!(in_use(&[dir.join("busy")]).is_empty(), "free once the program is gone");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// 2026-12-13, the owner's MATLAB folder: VS Code was watching `R2024a\bin` and Windows' "access
+    /// denied" window held the whole cleanup. Quiet, the held folder stays whole and the others go,
+    /// before and after it (real Recycle Bin: `cargo test -- --ignored quiet_batch_live`).
+    #[test]
+    #[ignore]
+    fn quiet_batch_live() {
+        let dir = std::env::temp_dir().join(format!("g2boost-scan-{}-quiet", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let all: Vec<PathBuf> = ["a", "busy", "z"].iter().map(|n| dir.join(n)).collect();
+        for p in &all {
+            fs::create_dir_all(p.join("bin")).unwrap();
+            fs::create_dir_all(p.join("other")).unwrap();
+            fs::write(p.join(r"other\x.bin"), [0u8; 10]).unwrap();
+            fs::write(p.join("top.bin"), [0u8; 10]).unwrap();
+        }
+        let mut other = held(&all[1].join("bin"));
+        let t0 = Instant::now();
+        let (rc, aborted) = shell_delete(&all, true);
+        eprintln!("rc={rc} aborted={aborted} in {:?}", t0.elapsed());
+        let t0 = Instant::now();
+        let found = in_use(&all);
+        eprintln!("{found:?} in {:?}", t0.elapsed());
+        let left: Vec<bool> = all.iter().map(|p| p.exists()).collect();
+        let whole = all[1].join(r"other\x.bin").exists() && all[1].join("top.bin").exists() && all[1].join("bin").exists();
+        let _ = other.kill();
+        let _ = other.wait();
+        eprintln!("left={left:?} whole={whole}");
+        assert_eq!(left, [false, true, false]);
+        assert!(whole, "nothing taken out of the folder that stayed");
+        assert!(!aborted);
+        assert_eq!(found.len(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Quiet must never mean silent: for something the Recycle Bin cannot hold Windows still asks
+    /// before deleting it for good. A sparse 400 GB file (no real space); the question that shows
+    /// up is closed, which is a no (`cargo test -- --ignored quiet_still_asks_live`).
+    #[test]
+    #[ignore]
+    fn quiet_still_asks_live() {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE};
+        use windows::core::BOOL;
+        unsafe extern "system" fn mine(h: HWND, out: LPARAM) -> BOOL {
+            let mut pid = 0u32;
+            // SAFETY: `out` is the Vec of the caller, alive through EnumWindows.
+            unsafe {
+                GetWindowThreadProcessId(h, Some(&mut pid));
+                if pid == std::process::id() && IsWindowVisible(h).as_bool() {
+                    (*(out.0 as *mut Vec<isize>)).push(h.0 as isize);
+                }
+            }
+            true.into()
+        }
+        let dir = std::env::temp_dir().join(format!("g2boost-scan-{}-nuke", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let big = dir.join("big.bin");
+        let f = fs::File::create(&big).unwrap();
+        // SAFETY: FSCTL_SET_SPARSE takes no buffers; `f` is open.
+        unsafe {
+            windows::Win32::System::IO::DeviceIoControl(HANDLE(f.as_raw_handle()), windows::Win32::System::Ioctl::FSCTL_SET_SPARSE, None, 0, None, 0, None, None)
+        }
+        .unwrap();
+        f.set_len(400 << 30).unwrap();
+        drop(f);
+        let job = std::thread::spawn({
+            let big = big.clone();
+            move || shell_delete(&[big], true)
+        });
+        let mut asked = false;
+        for _ in 0..100 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if job.is_finished() {
+                break;
+            }
+            let mut found: Vec<isize> = Vec::new();
+            // SAFETY: the callback only runs during the call; closing windows of this process.
+            unsafe {
+                let _ = EnumWindows(Some(mine), LPARAM(&raw mut found as isize));
+                for h in &found {
+                    asked = true;
+                    let _ = PostMessageW(Some(HWND(*h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
+            }
+        }
+        assert!(job.is_finished(), "still waiting for an answer");
+        let (rc, aborted) = job.join().unwrap();
+        eprintln!("asked={asked} rc={rc} aborted={aborted} still there={}", big.exists());
+        assert!(asked && big.exists(), "deleted for good without asking");
         let _ = fs::remove_dir_all(&dir);
     }
 

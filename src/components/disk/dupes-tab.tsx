@@ -4,6 +4,7 @@ import { useErrorText } from "@/components/elevate-button";
 import { Badge, Button, Card, CardTitle, EmptyState, Modal } from "@/components/ui/primitives";
 import { backend, type DupGroup, type DupProgress, inTauri } from "@/lib/backend";
 import { useI18n } from "@/lib/i18n";
+import { inUseText } from "@/lib/in-use";
 import { formatBytes } from "@/lib/utils";
 
 /** Duplicate files (≥ 1 MB) in the last scan; the user picks copies → Recycle Bin, one always stays. */
@@ -72,11 +73,17 @@ export function DupesTab({ hasScan, autorun }: { hasScan: boolean; autorun?: boo
     setConfirm(false);
     try {
       const o = await backend.dupesRecycle([...picked]);
-      setMsg(t("disk.recycle.done", { count: o.recycled, size: formatBytes(o.bytes, locale) }));
+      setMsg(
+        t("disk.recycle.done", { count: o.recycled, size: formatBytes(o.bytes, locale) }) +
+          (o.failed ? ` ${t("disk.recycle.failed", { count: o.failed })}` : "") +
+          (o.in_use.length ? ` ${inUseText(t, o.in_use)}` : ""),
+      );
+      const stayed = new Set(o.in_use.map((x) => x.path.toLowerCase()));
+      const left = (p: string) => picked.has(p) && !stayed.has(p.toLowerCase());
       setGroups(
         (gs) =>
           gs
-            ?.map((g) => ({ ...g, paths: g.paths.filter((p) => !picked.has(p)) }))
+            ?.map((g) => ({ ...g, paths: g.paths.filter((p) => !left(p)) }))
             .filter((g) => g.paths.length > 1) ?? gs,
       );
       setPicked(new Set());

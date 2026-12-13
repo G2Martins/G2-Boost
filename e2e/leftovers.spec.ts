@@ -60,7 +60,7 @@ const answers = {
     },
   ],
   apps_confirm: { token: 7, expires_in_secs: 120 },
-  apps_remove: { recycled: 3, bytes: 5.2 * GB, registry: 1, services: 0, failed: 0, needs_admin: 0 },
+  apps_remove: { recycled: 3, bytes: 5.2 * GB, registry: 1, services: 0, failed: 0, needs_admin: 0, in_use: [] },
 };
 
 test("one analysis lists everything and one button cleans it", async ({ page }) => {
@@ -91,6 +91,19 @@ test("one analysis lists everything and one button cleans it", async ({ page }) 
     token: 7,
     ids: [0, 1, 2, 3],
   });
+});
+
+test("a folder some program has open stays, and the screen says which program", async ({ page }) => {
+  const held = { path: "C:\\Program Files\\MATLAB\\R2024a", by: ["Editor de Teste"] };
+  const apps_remove = { ...answers.apps_remove, recycled: 2, failed: 1, in_use: [held] };
+  await fakeTauri(page, { route: "apps", tab: "unowned", answers: { ...answers, apps_remove } });
+  await page.goto("/");
+  await page.getByRole("button", { name: t["apps.sweep.go"], exact: true }).click();
+  await page.getByRole("button", { name: t["apps.sweep.confirm.go"], exact: true }).click();
+  await expect(page.getByText(t["apps.removed_failed.one"])).toBeVisible();
+  await expect(
+    page.getByText(`MATLAB\\R2024a está em uso por Editor de Teste. ${t["recycle.in_use.close"]}`),
+  ).toBeVisible();
 });
 
 test("unticking one owner changes the total, and its items open in place", async ({ page }) => {

@@ -48,6 +48,7 @@ import {
 } from "@/lib/backend";
 import { takeStartTab } from "@/lib/boot";
 import { type I18nKey, useI18n } from "@/lib/i18n";
+import { inUseText } from "@/lib/in-use";
 import { sizeText, usePageData } from "@/lib/luli";
 import { APPS_REMOVED, onDrop, onOpenOrphans, takeDrop, takeOpenOrphans } from "@/lib/nav";
 import { groupLeftovers, staleBigApps } from "@/lib/ram-apps";
@@ -691,8 +692,11 @@ function LeftoversPanel({
           size: formatBytes(out.bytes, locale),
           keys: out.registry + out.services,
         }) +
-        (out.failed ? ` ${t("apps.removed_failed", { n: out.failed })}` : "") +
-        (out.needs_admin ? ` ${t("apps.removed_admin", { n: out.needs_admin })}` : "");
+        (out.failed
+          ? ` ${t(out.failed === 1 ? "apps.removed_failed.one" : "apps.removed_failed", { n: out.failed })}`
+          : "") +
+        (out.needs_admin ? ` ${t("apps.removed_admin", { n: out.needs_admin })}` : "") +
+        (out.in_use.length ? ` ${inUseText(t, out.in_use)}` : "");
       setMsg(text);
       // The way back stays one click away, even after this list is gone.
       toast(text, {

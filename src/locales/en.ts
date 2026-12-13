@@ -919,6 +919,8 @@ export const en = {
   "disk.recycle.confirm": "Send to Recycle Bin",
   "disk.recycle.done": "{count} item(s) in the Recycle Bin · {size} freed once you empty it",
   "disk.recycle.failed": "{count} were not moved (in use or cancelled).",
+  "recycle.in_use": "{path} is in use by {apps}.",
+  "recycle.in_use.close": "Close the program and try again.",
   "disk.recycle.protected":
     "Protected item: system folder, another user's folder, drive/profile root or folder link (junction).",
   "disk.recycle.scan_running": "Wait for the scan to finish.",
@@ -1699,6 +1701,7 @@ export const en = {
   "apps.confirm.services": "Services and all-users items need the app running as administrator.",
   "apps.removed": "{files} items in the Recycle Bin ({size}), {keys} keys/services removed.",
   "apps.removed_failed": "{n} could not be removed.",
+  "apps.removed_failed.one": "1 could not be removed.",
   "apps.removed_admin": "{n} need administrator mode.",
   "apps.idle": "untouched for {n} days",
   "apps.reason.unowned": "No installed app uses this folder",

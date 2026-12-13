@@ -128,7 +128,14 @@ export type NodeView = {
 export type BigFile = { size: number; path: string; mtime: number; ids: number[] };
 export type DiskSearch = { files: BigFile[]; matched: number; matched_bytes: number };
 export type Essential = { id: string; path: string; size: number };
-export type RecycleOutcome = { recycled: number; bytes: number; failed: number };
+/** Something that stayed because programs (`by`, their own names) have it open. */
+export type InUse = { path: string; by: string[] };
+export type RecycleOutcome = {
+  recycled: number;
+  bytes: number;
+  failed: number;
+  in_use: InUse[];
+};
 export type ScanSummary = {
   root: string;
   files: number;
@@ -816,6 +823,7 @@ export type LeftoverOutcome = {
   services: number;
   failed: number;
   needs_admin: number;
+  in_use: InUse[];
 };
 /** A removed app and what it left; the group with the sweep id holds the folders nobody owns. */
 export type SweepGroup = { app: AppEntry; items: Leftover[] };

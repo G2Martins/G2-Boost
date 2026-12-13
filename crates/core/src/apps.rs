@@ -1581,6 +1581,8 @@ pub struct RemoveOutcome {
     pub failed: u32,
     /// Skipped because they need administrator rights.
     pub needs_admin: u32,
+    /// Of the failed ones, those a program has open.
+    pub in_use: Vec<crate::disk::InUse>,
 }
 
 /// Registry trees saved before a removal: in the protected store when elevated (undo re-imports them).
@@ -1623,6 +1625,7 @@ pub(crate) fn remove_in(items: &[Leftover], app_name: &str, ctx: &Ctx, elevated:
     let mut out = RemoveOutcome::default();
     let mut undo = UndoRecord { at: registry::now_unix(), app: app_name.to_string(), ..Default::default() };
     let mut paths: Vec<(PathBuf, u64)> = Vec::new();
+    let mut before: Option<UndoRecord> = None;
     for l in items {
         if l.needs_admin && !elevated && !matches!(l.target, Target::Fs(_)) {
             out.needs_admin += 1;
@@ -1653,7 +1656,14 @@ pub(crate) fn remove_in(items: &[Leftover], app_name: &str, ctx: &Ctx, elevated:
     }
     if !paths.is_empty() {
         let list: Vec<PathBuf> = paths.iter().map(|(p, _)| p.clone()).collect();
-        crate::disk::shell_recycle(&list);
+        // The undo knows what may go before anything goes: the app closed half-way keeps the way back.
+        let planned = UndoRecord { files: list.iter().map(|p| p.to_string_lossy().into_owned()).collect(), planned: true, ..undo.clone() };
+        before = undo_status();
+        save_undo(&planned);
+        let (_, aborted) = crate::disk::shell_recycle(&list);
+        if !aborted {
+            out.in_use = crate::disk::in_use(&list);
+        }
         for (p, bytes) in &paths {
             if fs::symlink_metadata(p).is_err() {
                 out.recycled += 1;
@@ -1666,6 +1676,12 @@ pub(crate) fn remove_in(items: &[Leftover], app_name: &str, ctx: &Ctx, elevated:
     }
     if !undo.files.is_empty() || !undo.keys.is_empty() {
         save_undo(&undo);
+    } else if !paths.is_empty() {
+        // Nothing went: the removal before this one is still the last.
+        match before {
+            Some(b) => save_undo(&b),
+            None => forget_undo(),
+        }
     }
     if out.recycled + out.registry + out.services > 0 {
         crate::cleanup::record_run(&crate::cleanup::RunRecord {
@@ -1702,6 +1718,9 @@ pub struct UndoRecord {
     pub app: String,
     pub files: Vec<String>,
     pub keys: Vec<String>,
+    /// Written before the removal ended: some of `files` may never have left.
+    #[serde(default)]
+    pub planned: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -1718,6 +1737,12 @@ fn undo_file() -> std::io::Result<PathBuf> {
 fn save_undo(u: &UndoRecord) {
     if let Ok(f) = undo_file() {
         let _ = registry::write_atomic(&f, serde_json::to_string_pretty(u).unwrap_or_default().as_bytes());
+    }
+}
+
+fn forget_undo() {
+    if let Ok(f) = undo_file() {
+        let _ = fs::remove_file(f);
     }
 }
 
@@ -1806,6 +1831,9 @@ pub fn undo() -> Result<UndoOutcome, AppsError> {
             && SafePath::classify(&target, &ctx.windows, &ctx.profile).is_ok()
             && !starts_with_dir(&lower(&target), &lower(&ctx.windows));
         let item = bin.iter().filter(|(_, r, o, d)| o.eq_ignore_ascii_case(original) && *d >= since && r.exists()).max_by_key(|(_, _, _, d)| *d);
+        if rec.planned && item.is_none() && target.exists() {
+            continue; // the removal was cut short before this one left
+        }
         match (safe, item) {
             (true, Some((i, r, _, _))) if fs::rename(r, &target).is_ok() => {
                 let _ = fs::remove_file(i);
@@ -1821,9 +1849,7 @@ pub fn undo() -> Result<UndoOutcome, AppsError> {
             _ => out.failed += 1,
         }
     }
-    if let Ok(f) = undo_file() {
-        let _ = fs::remove_file(f);
-    }
+    forget_undo();
     Ok(out)
 }
 
@@ -2362,6 +2388,35 @@ mod tests {
         assert!(Path::new(&item.path).join(r"cache\blob.bin").exists(), "restored with its content");
         assert!(undo_status().is_none());
         assert_eq!(undo().unwrap_err(), AppsError::NothingToUndo);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Real Recycle Bin: the app is closed half-way through a removal, so only the plan was written.
+    /// Undo brings back what left and does not call a failure what never did; a removal where
+    /// nothing leaves keeps the undo of the one before (`-- --ignored undo_half_way_live`).
+    #[test]
+    #[ignore]
+    fn undo_half_way_live() {
+        // SAFETY: history/undo go to the test data dir.
+        unsafe { std::env::set_var("G2BOOST_DATA_DIR", crate::registry::tests::test_data_dir()) };
+        let (root, ctx) = sandbox("half-way");
+        let found = leftovers_in(&app("Acme Widget", "AcmeCorp", None, None), &ctx);
+        let item = found.iter().find(|l| l.path.ends_with(r"Roaming\Acme Widget")).unwrap().clone();
+        let stayed = root.join("stayed");
+        fs::create_dir_all(&stayed).unwrap();
+        assert_eq!(remove_in(std::slice::from_ref(&item), "Acme Widget", &ctx, false).recycled, 1);
+        assert!(!undo_status().unwrap().planned, "a removal that ended knows what left");
+        // Again, now nothing can leave: the record of the first stays.
+        let gone = remove_in(std::slice::from_ref(&item), "Acme Widget", &ctx, false);
+        assert_eq!((gone.recycled, gone.failed), (0, 1));
+        let mut rec = undo_status().expect("still the first removal");
+        assert_eq!(rec.files, vec![item.path.clone()]);
+        rec.files.push(stayed.to_string_lossy().into_owned());
+        rec.planned = true;
+        save_undo(&rec);
+        let u = undo().unwrap();
+        assert_eq!((u.files, u.failed), (1, 0));
+        assert!(Path::new(&item.path).join(r"cache\blob.bin").exists());
         let _ = fs::remove_dir_all(&root);
     }
 

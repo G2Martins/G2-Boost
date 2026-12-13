@@ -925,6 +925,8 @@ export const ptBR = {
   "disk.recycle.confirm": "Enviar para a Lixeira",
   "disk.recycle.done": "{count} item(ns) na Lixeira · {size} liberados ao esvaziá-la",
   "disk.recycle.failed": "{count} não foram (em uso ou cancelado).",
+  "recycle.in_use": "{path} está em uso por {apps}.",
+  "recycle.in_use.close": "Feche o programa e tente de novo.",
   "disk.recycle.protected":
     "Item protegido: pasta do sistema, de outro usuário, raiz do disco/perfil ou atalho de pasta (junção).",
   "disk.recycle.scan_running": "Espere a varredura terminar.",
@@ -1706,6 +1708,7 @@ export const ptBR = {
     "Serviços e itens de todos os usuários pedem o app em modo administrador.",
   "apps.removed": "{files} itens na Lixeira ({size}), {keys} chaves/serviços removidos.",
   "apps.removed_failed": "{n} não puderam ser removidos.",
+  "apps.removed_failed.one": "1 não pôde ser removido.",
   "apps.removed_admin": "{n} pedem modo administrador.",
   "apps.idle": "parada há {n} dias",
   "apps.reason.unowned": "Nenhum app instalado usa esta pasta",

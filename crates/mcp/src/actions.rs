@@ -371,8 +371,18 @@ pub fn remove_app_leftovers(id: &str) -> Value {
         return v;
     }
     match apps::remove(&app, &items) {
-        Ok(o) => json!({ "done": true, "outcome": o }),
+        Ok(mut o) => {
+            redact_in_use(&mut o.in_use);
+            json!({ "done": true, "outcome": o })
+        }
         Err(e) => json!({ "done": false, "error": e.to_string() }),
+    }
+}
+
+/// What stayed because a program has it open, without the person's profile folder in the path.
+fn redact_in_use(items: &mut [disk::InUse]) {
+    for x in items {
+        x.path = g2boost_core::winevents::redact_here(&x.path);
     }
 }
 
@@ -402,7 +412,9 @@ pub fn remove_unowned_folders(paths: Vec<String>) -> Value {
     if let Err(v) = confirm((&format!("enviar {} pasta(s) sem dono para a Lixeira ({})", items.len(), gb(total)), &format!("send {} folder(s) nobody owns to the Recycle Bin ({})", items.len(), gb(total))), &details) {
         return v;
     }
-    json!({ "done": true, "outcome": apps::remove_many(&items, apps::SWEEP_ID) })
+    let mut o = apps::remove_many(&items, apps::SWEEP_ID);
+    redact_in_use(&mut o.in_use);
+    json!({ "done": true, "outcome": o })
 }
 
 /* ---------------- files ---------------- */
@@ -416,7 +428,9 @@ pub fn recycle_paths(paths: Vec<String>) -> Value {
     if let Err(v) = confirm((&format!("enviar {} item(ns) para a Lixeira", checked.len()), &format!("send {} item(s) to the Recycle Bin", checked.len())), &details) {
         return v;
     }
-    json!({ "done": true, "outcome": disk::recycle_validated(&checked, "mcp_recycle") })
+    let mut o = disk::recycle_validated(&checked, "mcp_recycle");
+    redact_in_use(&mut o.in_use);
+    json!({ "done": true, "outcome": o })
 }
 
 /* ---------------- winget ---------------- */

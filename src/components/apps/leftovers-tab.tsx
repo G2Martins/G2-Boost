@@ -2,6 +2,7 @@ import {
   Check,
   ChevronDown,
   Folder,
+  Lock,
   PackageOpen,
   RotateCcw,
   ScanSearch,
@@ -34,6 +35,7 @@ import {
   type SweepGroup,
 } from "@/lib/backend";
 import { useI18n } from "@/lib/i18n";
+import { inUseText } from "@/lib/in-use";
 import { APPS_REMOVED } from "@/lib/nav";
 import { groupLeftovers } from "@/lib/ram-apps";
 import { cn, formatBytes } from "@/lib/utils";
@@ -277,9 +279,17 @@ export function LeftoversTab({
               />
               <p className="mt-1 max-w-xl text-xs text-muted-foreground">
                 {t(gone === 1 ? "apps.sweep.done.body.one" : "apps.sweep.done.body", { n: gone })}
-                {out.failed ? ` ${t("apps.removed_failed", { n: out.failed })}` : ""}
+                {out.failed
+                  ? ` ${t(out.failed === 1 ? "apps.removed_failed.one" : "apps.removed_failed", { n: out.failed })}`
+                  : ""}
                 {out.needs_admin ? ` ${t("apps.removed_admin", { n: out.needs_admin })}` : ""}
               </p>
+              {out.in_use.length > 0 ? (
+                <p className="mt-2 flex max-w-xl items-start gap-2 text-sm text-warning">
+                  <Lock className="mt-0.5 size-4 shrink-0" />
+                  {inUseText(t, out.in_use)}
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="ghost" onClick={() => void undo()}>

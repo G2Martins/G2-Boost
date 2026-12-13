@@ -46,6 +46,7 @@ import {
 } from "@/lib/backend";
 import { boot, takeStartTab } from "@/lib/boot";
 import { type I18nKey, useI18n } from "@/lib/i18n";
+import { inUseText } from "@/lib/in-use";
 import { sizeText, usePageData } from "@/lib/luli";
 import { navigate } from "@/lib/nav";
 import { cn, formatBytes } from "@/lib/utils";
@@ -183,7 +184,8 @@ export function DiskPage() {
   const refreshAfterRecycle = async (o: RecycleOutcome) => {
     setFolderMsg(
       t("disk.recycle.done", { count: o.recycled, size: formatBytes(o.bytes, locale) }) +
-        (o.failed ? ` ${t("disk.recycle.failed", { count: o.failed })}` : ""),
+        (o.failed ? ` ${t("disk.recycle.failed", { count: o.failed })}` : "") +
+        (o.in_use.length ? ` ${inUseText(t, o.in_use)}` : ""),
     );
     setVersion((v) => v + 1);
     setFolderPick(null);
