@@ -1,6 +1,7 @@
 import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { NodeView } from "@/lib/backend";
+import { useTheme } from "@/lib/theme";
 import { formatBytes } from "@/lib/utils";
 
 /** File class → CSS token (defined in index.css). Folders use depth shades. */
@@ -53,6 +54,7 @@ export function Treemap({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 480 });
+  const theme = useTheme();
   const [hover, setHover] = useState<{ x: number; y: number; r: Rect } | null>(null);
 
   useEffect(() => {
@@ -86,6 +88,7 @@ export function Treemap({
     return out;
   }, [root, size]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the theme changes what token() reads
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -154,7 +157,7 @@ export function Treemap({
         ctx.restore();
       }
     }
-  }, [rects, size, locale, pending, marks]);
+  }, [rects, size, locale, pending, marks, theme]);
 
   // The depth-1 folder a rect belongs to carries the note (grandchildren inherit it on hover).
   const markOf = (r: Rect) => {

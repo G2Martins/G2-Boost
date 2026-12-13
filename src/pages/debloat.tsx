@@ -406,7 +406,7 @@ function LevelGroup({
         <th
           colSpan={4}
           scope="colgroup"
-          className="border-b border-border bg-black/25 px-5 pt-4 pb-3 text-left font-normal"
+          className="border-b border-border bg-well px-5 pt-4 pb-3 text-left font-normal"
         >
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-wide">

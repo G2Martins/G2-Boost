@@ -42,7 +42,8 @@ export function spotlight(name: string) {
     }
     centre(el);
     const card = el.closest<HTMLElement>("li,label,.panel") ?? el.parentElement ?? el;
-    const ring = (alpha: number) => `2px solid hsl(var(--primary) / ${alpha})`;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--primary");
+    const ring = (alpha: number) => `2px solid hsl(${accent} / ${alpha})`;
     card.animate([{ outline: ring(1) }, { outline: ring(1), offset: 0.65 }, { outline: ring(0) }], {
       duration: 2600,
     });

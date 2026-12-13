@@ -40,7 +40,7 @@ export function Button({
         size === "sm" && "h-8 px-3 text-xs",
         size === "md" && "h-10 px-4 text-[13px]",
         size === "lg" && "h-11 px-5 text-sm",
-        variant === "primary" && "bg-primary text-primary-foreground hover:brightness-110",
+        variant === "primary" && "sheen bg-primary text-primary-foreground hover:brightness-110",
         variant === "primary" &&
           !raised &&
           "shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18),0_0_0_1px_hsl(var(--primary)/0.5)]",
@@ -167,7 +167,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "press -mb-px rounded-t-md px-4 py-2.5 text-[13px] font-semibold text-muted-foreground transition-colors duration-200 ease-out-expo hover:text-foreground data-[state=active]:bg-black/30 data-[state=active]:text-foreground",
+        "press -mb-px rounded-t-md px-4 py-2.5 text-[13px] font-semibold text-muted-foreground transition-colors duration-200 ease-out-expo hover:text-foreground data-[state=active]:bg-well data-[state=active]:text-foreground",
         className,
       )}
       {...props}

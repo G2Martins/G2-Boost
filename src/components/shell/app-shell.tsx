@@ -16,6 +16,7 @@ import {
   type LucideIcon,
   MonitorCheck,
   MonitorCog,
+  Moon,
   Mouse,
   MousePointerClick,
   PanelLeftClose,
@@ -28,6 +29,7 @@ import {
   ShieldCheck,
   ShieldHalf,
   SquareTerminal,
+  Sun,
   Waypoints,
   Wrench,
 } from "lucide-react";
@@ -37,6 +39,7 @@ import { Finder } from "@/components/shell/finder";
 import { pageHint } from "@/data/destinations";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { pref, setPref } from "@/lib/prefs";
+import { setTheme, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 export type Route =
@@ -298,6 +301,7 @@ export function AppShell({
                 {elevated ? t("app.elevated") : t("app.standard")}
               </span>
             )}
+            <ThemeToggle />
             <ActivityBell />
           </span>
         </header>
@@ -432,5 +436,24 @@ export function Logo({ className }: { className?: string }) {
         />
       </g>
     </svg>
+  );
+}
+
+/** Light or dark in one click (Configurações has "follow Windows"). */
+function ThemeToggle() {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const next = theme === "dark" ? "light" : "dark";
+  const Icon = theme === "dark" ? Sun : Moon;
+  return (
+    <button
+      type="button"
+      onClick={(e) => setTheme(next, e.currentTarget)}
+      aria-label={t(`theme.to.${next}` as const)}
+      title={t(`theme.to.${next}` as const)}
+      className="press flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+    >
+      <Icon key={theme} className="spin-in size-4" />
+    </button>
   );
 }

@@ -35,10 +35,9 @@ type Row = {
   tier: number;
 };
 
-const PAGES = NAV.flatMap((g) => g.items);
-
 function index(t: (k: I18nKey) => string): Row[] {
-  const page = (r: Route) => PAGES.find((p) => p.route === r);
+  const pages = NAV.flatMap((g) => g.items);
+  const page = (r: Route) => pages.find((p) => p.route === r);
   const path = (r: Route, inside?: I18nKey) =>
     [page(r)?.label, inside]
       .filter((k) => k !== undefined)
@@ -56,7 +55,7 @@ function index(t: (k: I18nKey) => string): Row[] {
       goal: d.goal,
       tier: 0,
     })),
-    ...PAGES.map((p) => ({
+    ...pages.map((p) => ({
       key: `page:${p.route}`,
       icon: p.icon,
       label: t(p.label),
@@ -210,7 +209,7 @@ export function Finder() {
         <div
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute top-full left-1/2 mt-1.5 w-[min(34rem,90vw)] -translate-x-1/2 rounded-card border border-border-strong bg-surface p-1.5 shadow-2xl"
+          className="pop-in absolute inset-x-0 top-full mx-auto mt-1.5 min-w-[min(34rem,90vw)] justify-self-center rounded-card border border-border-strong bg-surface p-1.5 shadow-2xl"
         >
           <div
             id="finder-list"

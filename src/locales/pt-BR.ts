@@ -4971,4 +4971,10 @@ export const ptBR = {
   "answer.r.dual_boot": "Uso outro sistema neste PC",
   "answer.r.no_budget": "Não vou trocar peça agora",
   "answer.r.i_use_it": "Eu uso isso",
+  "theme.title": "Aparência",
+  "theme.dark": "Escuro",
+  "theme.light": "Claro",
+  "theme.system": "Igual ao Windows",
+  "theme.to.dark": "Mudar para o tema escuro",
+  "theme.to.light": "Mudar para o tema claro",
 } as const;

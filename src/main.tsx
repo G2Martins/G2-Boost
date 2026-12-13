@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { syncPrefs } from "@/lib/prefs";
+import { applyTheme } from "@/lib/theme";
 import App from "./App";
 import "./index.css";
 
@@ -17,4 +18,7 @@ const start = () =>
     </React.StrictMode>,
   );
 // Language and theme before the first paint, so nothing flashes; never wait long for them.
-void Promise.race([syncPrefs(), new Promise((r) => setTimeout(r, 800))]).finally(start);
+void Promise.race([syncPrefs(), new Promise((r) => setTimeout(r, 800))]).finally(() => {
+  applyTheme();
+  start();
+});

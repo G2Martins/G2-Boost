@@ -218,7 +218,7 @@ function Stage({
       />
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-1/4 bg-black/45 [clip-path:polygon(0_46%,18%_72%,33%_36%,50%_64%,66%_40%,84%_72%,100%_50%,100%_100%,0_100%)]"
+        className="absolute inset-x-0 bottom-0 h-1/4 bg-card [clip-path:polygon(0_46%,18%_72%,33%_36%,50%_64%,66%_40%,84%_72%,100%_50%,100%_100%,0_100%)]"
       />
       <div aria-hidden className="frame-ticks absolute inset-2.5" />
       {CORNERS.map(({ id, place, origin, Icon }) => {

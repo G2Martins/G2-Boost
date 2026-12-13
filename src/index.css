@@ -56,9 +56,62 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Superfície: anel de 1px embutido + filete de luz no topo (o card recua). */
-  --shadow-card: inset 0 1px 0 hsl(var(--foreground) / 0.045), 0 0 0 1px hsl(0 0% 0% / 0.28);
-  --shadow-card-hover: inset 0 1px 0 hsl(var(--foreground) / 0.07), 0 0 0 1px hsl(0 0% 0% / 0.34);
+  --shadow-card:
+    inset 0 1px 0 hsl(var(--foreground) / 0.045),
+    0 0 0 1px hsl(var(--shade) / calc(0.28 * var(--shade-k)));
+  --shadow-card-hover:
+    inset 0 1px 0 hsl(var(--foreground) / 0.07),
+    0 0 0 1px hsl(var(--shade) / calc(0.34 * var(--shade-k)));
+  /* Fundo do card, sombra e véu do modal: o que muda de sentido entre escuro e claro. */
+  --well: 0 0% 0% / 0.42;
+  --shade: 0 0% 0%;
+  --shade-k: 1;
+  --scrim: 30 10% 2% / 0.6;
   color-scheme: dark;
+}
+
+/*
+ * Tema claro: papel quente. No escuro o card é um poço; aqui ele é a folha, mais clara que a mesa.
+ * Accent e status descem de luminância até passar de 4,5:1 como texto (tests/theme.test.ts).
+ */
+:root[data-theme="light"] {
+  --background: 36 20% 92%;
+  --surface: 38 30% 96.5%;
+  --card: 36 22% 88%;
+  --card-hover: 40 50% 99%;
+  --border: 34 14% 81%;
+  --border-strong: 32 12% 68%;
+  --foreground: 26 18% 13%;
+  --muted-foreground: 28 9% 34%;
+  --primary: 12 84% 41%;
+  --primary-foreground: 36 60% 99%;
+  --success: 152 66% 24%;
+  --warning: 30 94% 30%;
+  --destructive: 354 70% 41%;
+  --ring: 12 84% 44%;
+  --chart-1: 12 84% 45%;
+  --chart-2: 32 16% 36%;
+  --chart-3: 204 40% 36%;
+  --gauge-download-start: 12 86% 50%;
+  --gauge-download-end: 2 74% 38%;
+  --gauge-upload-start: 32 18% 46%;
+  --gauge-upload-end: 30 14% 26%;
+  --class-video: 10 58% 56%;
+  --class-audio: 190 36% 48%;
+  --class-image: 146 32% 46%;
+  --class-archive: 36 62% 54%;
+  --class-code: 212 38% 58%;
+  --class-binary: 350 42% 56%;
+  --class-document: 46 52% 52%;
+  --class-other: 30 8% 62%;
+  --shadow-card: inset 0 1px 0 hsl(40 60% 100% / 0.8), 0 1px 2px hsl(var(--shade) / 0.07);
+  --shadow-card-hover:
+    inset 0 1px 0 hsl(40 60% 100% / 0.9), 0 6px 18px -8px hsl(var(--shade) / 0.22);
+  --well: 40 50% 99% / 0.78;
+  --shade: 28 30% 18%;
+  --shade-k: 0.35;
+  --scrim: 28 16% 18% / 0.38;
+  color-scheme: light;
 }
 
 /* Intensidade do halo, animável (custom property registrada). */
@@ -72,6 +125,7 @@
   --color-background: hsl(var(--background));
   --color-surface: hsl(var(--surface));
   --color-card: hsl(var(--card));
+  --color-well: hsl(var(--well));
   --color-card-hover: hsl(var(--card-hover));
   --color-border: hsl(var(--border));
   --color-border-strong: hsl(var(--border-strong));
@@ -242,7 +296,7 @@
   .panel {
     @apply rounded-card border;
     border-color: hsl(var(--border));
-    background-color: hsl(0 0% 0% / 0.42);
+    background-color: hsl(var(--well));
     box-shadow: var(--shadow-card);
   }
 
@@ -367,11 +421,11 @@
     color: hsl(var(--foreground));
     box-shadow:
       var(--shadow-card-hover),
-      0 24px 64px -16px hsl(0 0% 0% / 0.7);
+      0 24px 64px -16px hsl(var(--shade) / calc(0.7 * var(--shade-k)));
     padding: 0;
   }
   .modal::backdrop {
-    background: hsl(30 10% 2% / 0.6);
+    background: hsl(var(--scrim));
     backdrop-filter: blur(4px);
   }
 
@@ -544,7 +598,7 @@
     background: hsl(var(--card));
     box-shadow:
       var(--shadow-card),
-      0 10px 30px -18px hsl(0 0% 0% / 0.8);
+      0 10px 30px -18px hsl(var(--shade) / calc(0.8 * var(--shade-k)));
     transition:
       transform 450ms var(--ease-out-expo),
       box-shadow var(--motion-base) var(--ease-out-expo);
@@ -581,7 +635,7 @@
     box-shadow:
       var(--shadow-card-hover),
       0 0 0 1px hsl(var(--primary) / 0.45),
-      0 18px 40px -16px hsl(0 0% 0% / 0.85);
+      0 18px 40px -16px hsl(var(--shade) / calc(0.85 * var(--shade-k)));
   }
   .poster:hover::after {
     opacity: 1;
@@ -626,7 +680,7 @@
     padding: 0.7rem 0.75rem 0.7rem 0.85rem;
     box-shadow:
       var(--shadow-card-hover),
-      0 16px 40px -18px hsl(0 0% 0% / 0.8);
+      0 16px 40px -18px hsl(var(--shade) / calc(0.8 * var(--shade-k)));
   }
   .tone-neutral {
     --tone: var(--muted-foreground);
@@ -883,7 +937,7 @@
     color: hsl(var(--foreground));
     box-shadow:
       var(--shadow-card-hover),
-      0 24px 56px -18px hsl(0 0% 0% / 0.75);
+      0 24px 56px -18px hsl(var(--shade) / calc(0.75 * var(--shade-k)));
   }
   .bell-pop:not(:popover-open) {
     display: none;
@@ -941,7 +995,7 @@
     box-shadow:
       var(--shadow-card-hover),
       0 0 0 1px hsl(var(--tone) / 0.12),
-      0 14px 36px -14px hsl(0 0% 0% / 0.8),
+      0 14px 36px -14px hsl(var(--shade) / calc(0.8 * var(--shade-k))),
       0 0 24px -10px hsl(var(--tone) / 0.55);
     transition:
       border-color var(--motion-fast) var(--ease-out-expo),
@@ -1105,5 +1159,256 @@
   /* Spinners everywhere stop turning (the icon stays: the disabled button still says "busy"). */
   .animate-spin {
     animation: none;
+  }
+}
+
+/* Troca de tema: a nova versão abre como uma íris a partir do botão (lib/theme.ts). */
+.theme-iris::view-transition-old(root),
+.theme-iris::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* ==================== r13: movimento ==================== */
+/*
+ * Movimento que responde: rolar, passar o mouse, abrir, escolher. Nada roda em laço (o app fica
+ * aberto ao lado do jogo) e nada some se a animação não rodar. Só transform, opacity e filter.
+ */
+@layer components {
+  /* Reflexo que cruza o botão principal quando o mouse chega. */
+  .sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 35%,
+      hsl(var(--primary-foreground) / 0.28) 50%,
+      transparent 65%
+    );
+    translate: -110% 0;
+    pointer-events: none;
+  }
+  /* Campo de resposta e painéis que abrem no lugar. */
+  .unfold {
+    transform-origin: top;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  /* Cards abaixo da dobra sobem enquanto entram na tela (os da primeira vista já entraram). */
+  @supports (animation-timeline: view()) {
+    main .panel {
+      animation: scroll-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(45%, 220px);
+    }
+    main .panel.animate-rise {
+      animation:
+        rise var(--motion-slow) var(--ease-out-expo) backwards,
+        scroll-in linear both;
+      animation-delay: calc(min(var(--i, 0), 8) * 60ms), 0ms;
+      animation-timeline: auto, view();
+      animation-range:
+        normal,
+        entry 0% entry min(45%, 220px);
+    }
+  }
+
+  /* Linhas de lista entram em cascata, uma vez. */
+  @supports (animation-delay: calc(sibling-index() * 1ms)) {
+    .divide-y > li,
+    #finder-list > [role="option"] {
+      animation: row-in 420ms var(--ease-out-expo) backwards;
+      animation-delay: calc(min(sibling-index(), 12) * 28ms);
+    }
+    #finder-list > [role="option"] {
+      animation-duration: 260ms;
+      animation-delay: calc(min(sibling-index(), 10) * 14ms);
+    }
+  }
+
+  .sheen::after {
+    transition: translate 0ms;
+  }
+  .sheen:hover::after {
+    translate: 110% 0;
+    transition: translate 650ms var(--ease-out-expo);
+  }
+
+  .pop-in {
+    animation: pop-in 220ms var(--ease-out-expo);
+  }
+  .unfold {
+    animation: unfold 320ms var(--ease-out-expo);
+  }
+  .spin-in {
+    animation: spin-in 420ms var(--ease-out-expo);
+  }
+
+  /* <details> abre deslizando, em vez de pular. */
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size var(--motion-base) var(--ease-out-expo),
+      opacity var(--motion-fast) linear,
+      content-visibility var(--motion-base) allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  /* Ícones que fazem o gesto do que o botão faz. */
+  :is(button, a, summary) > svg.lucide {
+    transition:
+      rotate 420ms var(--ease-out-expo),
+      translate 260ms var(--ease-out-expo),
+      scale 260ms var(--ease-out-expo);
+  }
+  :is(button, a):hover:not(:disabled)
+    > svg:is(.lucide-refresh-cw, .lucide-rotate-ccw, .lucide-undo-2) {
+    rotate: -120deg;
+  }
+  :is(button, a):hover:not(:disabled) > svg.lucide-refresh-cw {
+    rotate: 180deg;
+  }
+  :is(button, a):hover:not(:disabled) > svg:is(.lucide-arrow-up-right, .lucide-external-link) {
+    translate: 2px -2px;
+  }
+  :is(button, a):hover:not(:disabled) > svg:is(.lucide-arrow-right, .lucide-chevron-right) {
+    translate: 3px 0;
+  }
+  :is(button, a):hover:not(:disabled) > svg:is(.lucide-download, .lucide-corner-down-left) {
+    translate: 0 2px;
+  }
+  :is(button, a):hover:not(:disabled)
+    > svg:is(.lucide-trash-2, .lucide-trash, .lucide-brush-cleaning) {
+    rotate: -12deg;
+  }
+  :is(button, a):hover:not(:disabled)
+    > svg:is(
+      .lucide-search,
+      .lucide-scan-search,
+      .lucide-sparkle,
+      .lucide-play,
+      .lucide-rocket,
+      .lucide-sun,
+      .lucide-moon
+    ) {
+    scale: 1.16;
+  }
+  button:active:not(:disabled) > svg.lucide {
+    scale: 0.88;
+  }
+
+  /* Barra lateral: o ícone dá um passo à frente; o ativo salta ao chegar. */
+  nav[aria-label="main"] button > svg {
+    transition: translate 260ms var(--ease-out-expo);
+  }
+  nav[aria-label="main"] button:hover > svg {
+    translate: 2px 0;
+  }
+  nav[aria-label="main"] button[aria-current="page"] > svg {
+    animation: nav-pop 480ms var(--ease-out-expo);
+  }
+
+  /* Chave: a bolinha estica enquanto é pressionada e a trilha acende ao ligar. */
+  [role="switch"] > span {
+    transition:
+      translate 260ms var(--ease-out-expo),
+      width 180ms var(--ease-out-expo);
+  }
+  [role="switch"]:active:not(:disabled) > span {
+    width: 1.6rem;
+  }
+  [role="switch"][data-state="checked"]:active:not(:disabled) > span {
+    translate: 1rem 0;
+  }
+  [role="switch"][data-state="checked"] {
+    animation: switch-on 520ms var(--ease-out-expo);
+  }
+  input[type="checkbox"]:checked {
+    animation: check-pop 260ms var(--ease-out-expo);
+  }
+
+  /* Brilho do cabeçalho chega de longe a cada tela. */
+  .banner::before {
+    content: "";
+    position: absolute;
+    inset: -40% -10% auto 35%;
+    height: 420px;
+    background: radial-gradient(closest-side, hsl(var(--primary) / 0.14), transparent);
+    pointer-events: none;
+    animation: ember-in 1400ms var(--ease-out-expo);
+  }
+}
+
+@keyframes scroll-in {
+  from {
+    transform: translateY(34px) scale(0.975);
+    filter: opacity(0.15);
+  }
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 -6px;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    scale: 1 0.9;
+    translate: 0 -6px;
+  }
+}
+@keyframes spin-in {
+  from {
+    opacity: 0;
+    rotate: -90deg;
+    scale: 0.6;
+  }
+}
+@keyframes nav-pop {
+  40% {
+    scale: 1.22;
+  }
+}
+@keyframes switch-on {
+  from {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 9px hsl(var(--primary) / 0);
+  }
+}
+@keyframes check-pop {
+  50% {
+    scale: 1.22;
+  }
+}
+@keyframes ember-in {
+  from {
+    opacity: 0;
+    translate: 22% -18%;
+    scale: 0.8;
   }
 }

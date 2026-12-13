@@ -89,7 +89,7 @@ export function TweakChanges({ id, className }: { id: string; className?: string
     return c.value;
   };
   return (
-    <div className={cn("rounded-md border border-border bg-black/25 px-3 py-2.5", className)}>
+    <div className={cn("rounded-md border border-border bg-well px-3 py-2.5", className)}>
       {list === undefined ? (
         <div className="space-y-1.5">
           <span className="sr-only">{t("tweaks.changes.loading")}</span>

@@ -4947,4 +4947,10 @@ export const en = {
   "answer.r.dual_boot": "I use another system on this PC",
   "answer.r.no_budget": "I am not replacing parts now",
   "answer.r.i_use_it": "I use it",
+  "theme.title": "Appearance",
+  "theme.dark": "Dark",
+  "theme.light": "Light",
+  "theme.system": "Same as Windows",
+  "theme.to.dark": "Switch to the dark theme",
+  "theme.to.light": "Switch to the light theme",
 } as const satisfies Record<keyof typeof ptBR, string>;

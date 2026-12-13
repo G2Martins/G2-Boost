@@ -3,9 +3,12 @@ import {
   CalendarClock,
   Gamepad2,
   Globe,
+  MonitorCog,
+  Moon,
   Power,
   ShieldAlert,
   ShieldCheck,
+  Sun,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminBadge, ElevateButton, useErrorText } from "@/components/elevate-button";
@@ -32,6 +35,7 @@ import {
 } from "@/lib/backend";
 import { type Locale, useI18n } from "@/lib/i18n";
 import { useLuli } from "@/lib/luli";
+import { savedTheme, setTheme, THEMES, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const MODES = ["off", "at_logon", "every_hours", "daily", "weekly"] as const;
@@ -457,6 +461,10 @@ export function SettingsPage() {
             </div>
           </Card>
           <Card className="animate-rise" style={rise(6)}>
+            <CardTitle>{t("theme.title")}</CardTitle>
+            <ThemePicker />
+          </Card>
+          <Card className="animate-rise lg:col-span-2" style={rise(7)}>
             <CardTitle>{t("settings.about")}</CardTitle>
             <div className="divide-y divide-border">
               <MetricRow label={t("settings.version")} value={info?.version ?? "—"} />
@@ -473,5 +481,38 @@ export function SettingsPage() {
         </div>
       </PageBody>
     </LoadingScope>
+  );
+}
+
+const THEME_ICON = { dark: Moon, light: Sun, system: MonitorCog } as const;
+
+function ThemePicker() {
+  const { t } = useI18n();
+  useTheme(); // the header's toggle changes the choice too
+  const now = savedTheme();
+  return (
+    <fieldset className="flex flex-wrap gap-2">
+      <legend className="sr-only">{t("theme.title")}</legend>
+      {THEMES.map((k) => {
+        const Icon = THEME_ICON[k];
+        return (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={now === k}
+            onClick={(e) => setTheme(k, e.currentTarget)}
+            className={cn(
+              "press flex items-center gap-2 rounded-md border px-4 py-2.5 font-display text-[13px] font-semibold transition-colors",
+              now === k
+                ? "border-ring bg-card-hover"
+                : "border-border bg-background text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Icon className="size-4" />
+            {t(`theme.${k}` as const)}
+          </button>
+        );
+      })}
+    </fieldset>
   );
 }
