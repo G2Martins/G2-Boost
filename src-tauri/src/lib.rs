@@ -1088,6 +1088,16 @@ fn game_mode_tick(app: &AppHandle, s: &Settings) -> bool {
 }
 
 #[tauri::command]
+fn ui_prefs() -> std::collections::BTreeMap<String, String> {
+    settings::ui_prefs()
+}
+
+#[tauri::command]
+fn ui_prefs_save(prefs: std::collections::BTreeMap<String, String>) -> Result<(), String> {
+    settings::save_ui_prefs(prefs).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn settings_get(r: State<'_, Routines>) -> Settings {
     r.settings.lock().unwrap().clone()
 }
@@ -2409,6 +2419,35 @@ fn net_open_reset() -> Result<(), String> {
     netrepair::open_network_reset().map_err(|e| e.to_string())
 }
 
+/// Elevated, the webview keeps its profile (the scripts it caches, what the page stores) in the
+/// protected store: in the user's own folder, any program of theirs could change what our interface
+/// runs, and the interface can ask for everything an administrator may do.
+fn with_profile<'a, M: Manager<tauri::Wry>>(b: tauri::WebviewWindowBuilder<'a, tauri::Wry, M>) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, M> {
+    if !system::is_elevated() {
+        return b;
+    }
+    match g2boost_core::protect::state_dir() {
+        Ok(dir) => b.data_directory(dir.join("webview")),
+        Err(e) => {
+            eprintln!("webview profile not protected: {e}"); // no store on this PC: the app still has to open
+            b
+        }
+    }
+}
+
+type Handler = Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync>;
+
+/// App commands answer to the main window only. The overlay just listens to its own events.
+fn only_main(all: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static) -> Handler {
+    Box::new(move |invoke| {
+        if invoke.message.webview_ref().label() != "main" {
+            invoke.resolver.reject("forbidden");
+            return true;
+        }
+        all(invoke)
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // `G2 Boost.exe --gpu-helper <json>`: one ADLX request in a throwaway process (crash isolation).
@@ -2465,6 +2504,11 @@ pub fn run() {
             prio: Mutex::new(prio::Enforcer::default()),
         })
         .setup(|app| {
+            // Built here, not from the config alone: the profile folder depends on who runs the app.
+            let config = app.config().app.windows.first().cloned().ok_or("no window in tauri.conf.json")?;
+            // Started by the logon task (`--tray`): hidden until the user asks for the window.
+            let tray = std::env::args().any(|a| a == "--tray");
+            with_profile(tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.visible(!tray)).build()?;
             // A Game Mode session left by a crash or a forced exit: put the power plan back first.
             gamemode::stop();
             if system::is_elevated() {
@@ -2507,12 +2551,6 @@ pub fn run() {
                 tray = tray.icon(icon);
             }
             tray.build(app)?;
-            // Started by the logon task: live in the tray until the user asks for the window.
-            if std::env::args().any(|a| a == "--tray")
-                && let Some(w) = app.get_webview_window("main")
-            {
-                let _ = w.hide();
-            }
             spawn_routines(app.handle().clone());
 
             // r11:activity setup
@@ -2552,7 +2590,7 @@ pub fn run() {
                 overlay_cmds::shutdown(window.app_handle());
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(only_main(tauri::generate_handler![
             app_info,
             list_drives,
             boost_state,
@@ -2567,6 +2605,8 @@ pub fn run() {
             cleanup_history,
             settings_get,
             settings_set,
+            ui_prefs,
+            ui_prefs_save,
             autostart_status,
             autostart_set,
             routine_status,
@@ -2814,7 +2854,7 @@ pub fn run() {
             ram_cmds::ram_composition,
             ram_cmds::ram_apps,
 
-        ])
+        ]))
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_app, event| {

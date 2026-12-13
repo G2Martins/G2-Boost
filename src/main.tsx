@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { syncPrefs } from "@/lib/prefs";
 import App from "./App";
 import "./index.css";
 
@@ -9,8 +10,11 @@ document.addEventListener("contextmenu", (e) => {
   if (!el?.closest("input, textarea")) e.preventDefault();
 });
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+const start = () =>
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+// Language and theme before the first paint, so nothing flashes; never wait long for them.
+void Promise.race([syncPrefs(), new Promise((r) => setTimeout(r, 800))]).finally(start);

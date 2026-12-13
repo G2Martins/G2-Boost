@@ -27,6 +27,7 @@ import { backend, inTauri, type StartupItem } from "@/lib/backend";
 import { useI18n } from "@/lib/i18n";
 import { type LuliMessage, useLuli } from "@/lib/luli";
 import { navigate } from "@/lib/nav";
+import { pref, setPref } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
 export function AiPage() {
@@ -53,20 +54,10 @@ export function AiPage() {
   } = luli;
   const [showContext, setShowContext] = useState(false);
   // The settings column (provider, context, personalization, memory) can be folded away.
-  const [panel, setPanel] = useState(() => {
-    try {
-      return localStorage.getItem(PANEL_KEY) !== "0";
-    } catch {
-      return true;
-    }
-  });
+  const [panel, setPanel] = useState(() => pref(PANEL_KEY) !== "0");
   const togglePanel = () =>
     setPanel((v) => {
-      try {
-        localStorage.setItem(PANEL_KEY, v ? "0" : "1");
-      } catch {
-        /* per-viewer convenience only */
-      }
+      setPref(PANEL_KEY, v ? "0" : "1");
       return !v;
     });
   // Without a key the provider card is the only way forward: never hide it then.

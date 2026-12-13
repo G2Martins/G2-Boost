@@ -146,6 +146,24 @@ pub fn valid_host(h: &str) -> bool {
     (1..=253).contains(&h.len()) && h.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'))
 }
 
+/// Names anyone may look up: nothing about this PC fits in one of these.
+const KNOWN_HOSTS: &[&str] = &["google.com", "www.google.com", "dns.google", "cloudflare.com", "one.one.one.one", "microsoft.com", "store.steampowered.com", "localhost"];
+
+/// The name `line` would look up on the internet, unless it is an address or a well-known site. A
+/// name is a message to whoever runs that domain (`<anything>.example.com`), so when a program asks
+/// instead of the person, the person decides.
+pub fn outside_name(line: &str) -> Option<String> {
+    let toks = tokenize(line);
+    let cmd = find(toks.first()?)?;
+    if !matches!(cmd.name, "ping" | "rota" | "tcping" | "dns") {
+        return None;
+    }
+    let target = toks.get(1)?.to_lowercase();
+    let host = if cmd.name == "tcping" { target.rsplit_once(':').map_or(target.as_str(), |(h, _)| h) } else { target.as_str() };
+    let known = host.parse::<std::net::IpAddr>().is_ok() || target.parse::<std::net::IpAddr>().is_ok() || KNOWN_HOSTS.contains(&host.trim_end_matches('.'));
+    (!known).then(|| host.to_string())
+}
+
 fn int_arg(v: Option<&String>, default: u64, min: u64, max: u64) -> Result<u64, ()> {
     match v {
         None => Ok(default),
@@ -708,6 +726,16 @@ mod tests {
         let n = all.len();
         all.dedup();
         assert_eq!(all.len(), n);
+    }
+
+    #[test]
+    fn only_names_that_could_carry_a_message_need_a_yes() {
+        for ok in ["ping 1.1.1.1", "ping 2606:4700::1111", "dns google.com", "DNS Google.com.", "tcping 1.1.1.1:443", "tcping cloudflare.com:443", "processos", "pasta C:\\x"] {
+            assert_eq!(outside_name(ok), None, "{ok}");
+        }
+        for (line, name) in [("dns meupc.atacante.com", "meupc.atacante.com"), ("nslookup x.google.com", "x.google.com"), ("tracert a.b", "a.b"), ("tcping a.b:443", "a.b"), ("ping \"a.b\"", "a.b")] {
+            assert_eq!(outside_name(line).as_deref(), Some(name), "{line}");
+        }
     }
 
     #[test]

@@ -771,7 +771,8 @@ confirmation first; the installer may ask for admin. Can take minutes.")]
 
     #[tool(description = "Run one read-only G2 Console command (ping, rota, tcping, dns, rede, dispositivos, \
 processos, disco, pasta, energia, apps, erros, pc, sensores, inicializacao, winget buscar/atualizacoes). Returns \
-tables with column ids. Changes are not possible here; use the action tools.")]
+tables with column ids. Changes are not possible here; use the action tools. Looking up a name (not an IP or a \
+well-known site) asks the person at the PC first.")]
     async fn run_console(&self, Parameters(a): Parameters<ConsoleArgs>) -> Result<String, String> {
         blocking(move || {
             let line = a.line.trim().to_string();
@@ -780,6 +781,12 @@ tables with column ids. Changes are not possible here; use the action tools.")]
             // Installs go through winget_install (native confirmation), never a console token.
             if first == "winget" && matches!(sub.as_str(), "instalar" | "install" | "atualizar" | "upgrade") {
                 return json!({ "error": "use winget_install or winget_upgrade" });
+            }
+            // A looked-up name reaches whoever runs that domain: the person sees it first.
+            if let Some(name) = g2boost_core::console::outside_name(&line)
+                && let Err(v) = actions::confirm(("consultar um endereço na internet", "look up an address on the internet"), &[name])
+            {
+                return v;
             }
             serde_json::to_value(g2boost_core::console::run(&line)).unwrap_or(Value::Null)
         })

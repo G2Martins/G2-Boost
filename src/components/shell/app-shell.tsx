@@ -36,6 +36,7 @@ import { ActivityBell, JobPill, useJobs } from "@/components/shell/activity";
 import { Finder } from "@/components/shell/finder";
 import { pageHint } from "@/data/destinations";
 import { type I18nKey, useI18n } from "@/lib/i18n";
+import { pref, setPref } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
 export type Route =
@@ -119,13 +120,7 @@ const COLLAPSED_KEY = "g2boost.nav.collapsed";
 // Below this width the content keeps the room it had with the old icon rail.
 const NARROW = "(max-width: 1239px)";
 
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
+const readCollapsed = () => pref(COLLAPSED_KEY) === "1";
 
 function useNarrow(): boolean {
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
@@ -162,11 +157,7 @@ export function AppShell({
   const toggle = () => {
     const next = !userCollapsed;
     setUserCollapsed(next);
-    try {
-      localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
-    } catch {
-      // private mode / blocked storage: the toggle still works for this session
-    }
+    setPref(COLLAPSED_KEY, next ? "1" : "0");
   };
   const group = NAV.find((g) => g.items.some((i) => i.route === route));
   const current = group?.items.find((i) => i.route === route);

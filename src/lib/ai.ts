@@ -10,10 +10,12 @@
  * in capabilities). Keys live in the Windows Credential Manager and are fetched per request.
  * Claude uses the official Anthropic SDK; OpenAI and Gemini use their REST APIs.
  */
+
 import type Anthropic from "@anthropic-ai/sdk";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { CLEANUP_CATALOG, TWEAKS } from "@/data/catalogs";
 import { backend, inTauri } from "@/lib/backend";
+import { pref, setPref } from "@/lib/prefs";
 
 export type Provider = "anthropic" | "openai" | "gemini" | "nvidia";
 export const PROVIDERS: Provider[] = ["anthropic", "openai", "gemini", "nvidia"];
@@ -266,20 +268,11 @@ export function validWorkspace(id: string): boolean {
   return /^wrkspc_[A-Za-z0-9]{8,64}$/.test(id);
 }
 export function claudeWorkspace(): string {
-  try {
-    const v = localStorage.getItem(LS_WORKSPACE) ?? "";
-    return validWorkspace(v) ? v : "";
-  } catch {
-    return "";
-  }
+  const v = pref(LS_WORKSPACE) ?? "";
+  return validWorkspace(v) ? v : "";
 }
 export function setClaudeWorkspace(id: string) {
-  try {
-    if (validWorkspace(id)) localStorage.setItem(LS_WORKSPACE, id);
-    else localStorage.removeItem(LS_WORKSPACE);
-  } catch {
-    /* storage unavailable */
-  }
+  setPref(LS_WORKSPACE, validWorkspace(id) ? id : "");
 }
 /** The header an organization-scoped key needs on every request (none for a one-workspace key). */
 function workspaceHeader(): Record<string, string> {

@@ -1021,6 +1021,8 @@ export const backend = {
   cleanupHistory: () => call<RunRecord[]>("cleanup_history"),
 
   settingsGet: () => call<Settings>("settings_get"),
+  uiPrefs: () => call<Record<string, string>>("ui_prefs"),
+  uiPrefsSave: (prefs: Record<string, string>) => callOrThrow<null>("ui_prefs_save", { prefs }),
   settingsSet: (settings: Settings) => callOrThrow<Settings>("settings_set", { settings }),
   autostartStatus: () => call<AutostartStatus>("autostart_status"),
   autostartSet: (on: boolean) => callOrThrow<AutostartStatus>("autostart_set", { on }),

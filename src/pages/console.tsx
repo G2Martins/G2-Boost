@@ -16,6 +16,7 @@ import {
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { useLuli } from "@/lib/luli";
 import { navigate } from "@/lib/nav";
+import { pref, setPref } from "@/lib/prefs";
 import { cn, redactPaths } from "@/lib/utils";
 
 /* ---------------- session store (survives leaving the page) ---------------- */
@@ -57,19 +58,13 @@ function useEntries() {
 const LS_HISTORY = "g2boost.console.history";
 function loadHistory(): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(LS_HISTORY) ?? "[]");
+    const v = JSON.parse(pref(LS_HISTORY) ?? "[]");
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-100) : [];
   } catch {
     return [];
   }
 }
-function saveHistory(h: string[]) {
-  try {
-    localStorage.setItem(LS_HISTORY, JSON.stringify(h.slice(-100)));
-  } catch {
-    /* storage unavailable */
-  }
-}
+const saveHistory = (h: string[]) => setPref(LS_HISTORY, JSON.stringify(h.slice(-100)));
 
 /** A table as tab-separated text (copy, and the snapshot Luli reads). */
 function tableText(r: ConsoleReply): string {

@@ -6,6 +6,7 @@
  * Pages publish a text snapshot of what they show (`usePageData`) and the Luli card on that page
  * attaches it to the question as `<page_data>`. Paths under a user profile are redacted first.
  */
+
 import {
   createContext,
   type ReactNode,
@@ -48,6 +49,7 @@ import {
 } from "@/lib/backend";
 import { useI18n } from "@/lib/i18n";
 import { KNOWLEDGE } from "@/lib/knowledge";
+import { pref, setPref } from "@/lib/prefs";
 import { redactPaths } from "@/lib/utils";
 
 export type LuliMessage = {
@@ -75,7 +77,7 @@ const STATES: CheckState[] = [
 ];
 function readChecks(): Checks {
   try {
-    const raw = JSON.parse(readLs(LS_CHECKS) ?? "{}") as Record<string, ProviderCheck>;
+    const raw = JSON.parse(pref(LS_CHECKS) ?? "{}") as Record<string, ProviderCheck>;
     const out: Checks = {};
     for (const p of PROVIDERS) {
       const c = raw[p];
@@ -97,23 +99,8 @@ function readChecks(): Checks {
   }
 }
 const lsModel = (p: Provider) => `g2boost.ai.model.${p}`;
-function readLs(k: string): string | null {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
-function writeLs(k: string, v: string) {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
 function savedModel(p: Provider): string {
-  const v = readLs(lsModel(p));
+  const v = pref(lsModel(p));
   return v && !RETIRED_MODELS.has(v) ? v : DEFAULT_MODELS[p];
 }
 
@@ -180,7 +167,7 @@ function useLuliState() {
   const { t, locale } = useI18n();
   const errorText = useErrorText();
   const [provider, setProvider] = useState<Provider>(() => {
-    const v = readLs(LS_PROVIDER);
+    const v = pref(LS_PROVIDER);
     return v && (PROVIDERS as string[]).includes(v) ? (v as Provider) : "anthropic";
   });
   const [models, setModels] = useState<Record<Provider, string>>(() => ({
@@ -403,7 +390,7 @@ function useLuliState() {
     (p: Provider) => {
       newConversation();
       setProvider(p);
-      writeLs(LS_PROVIDER, p);
+      setPref(LS_PROVIDER, p);
     },
     [newConversation],
   );
@@ -416,7 +403,7 @@ function useLuliState() {
         claude.current = null; // the next Claude turn uses the new model
       }
       setModels((m) => ({ ...m, [p]: v }));
-      writeLs(lsModel(p), v);
+      setPref(lsModel(p), v);
     },
     [cancel, provider],
   );
@@ -427,7 +414,7 @@ function useLuliState() {
       const next = { ...prev };
       if (c) next[p] = c;
       else delete next[p];
-      if (c?.state !== "testing") writeLs(LS_CHECKS, JSON.stringify(next));
+      if (c?.state !== "testing") setPref(LS_CHECKS, JSON.stringify(next));
       return next;
     });
   }, []);

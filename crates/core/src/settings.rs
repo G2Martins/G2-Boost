@@ -302,9 +302,43 @@ pub fn save(s: &Settings) -> std::io::Result<Settings> {
     Ok(s)
 }
 
+/* ---------------- interface choices ---------------- */
+
+/// What the interface remembers (language, theme, menu width, AI model): `g2boost.*` names with
+/// short texts. Shared by the standard and the administrator copy, whose webview profiles are
+/// apart (Docs/security/protected-storage.md). The file is the user's: the interface checks every
+/// value it reads, and nothing here is a secret or a permission.
+pub fn ui_prefs() -> BTreeMap<String, String> {
+    let read = std::fs::File::open(ui_prefs_file()).ok().and_then(|f| {
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut std::io::Read::take(f, 512 << 10), &mut s).ok().map(|_| s)
+    });
+    clean_prefs(read.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+}
+
+pub fn save_ui_prefs(prefs: BTreeMap<String, String>) -> std::io::Result<()> {
+    registry::write_atomic(&ui_prefs_file(), &serde_json::to_vec_pretty(&clean_prefs(prefs)).unwrap_or_default())
+}
+
+fn ui_prefs_file() -> std::path::PathBuf {
+    registry::data_dir().join("ui-prefs.json")
+}
+
+fn clean_prefs(mut p: BTreeMap<String, String>) -> BTreeMap<String, String> {
+    p.retain(|k, v| k.starts_with("g2boost.") && k.len() <= 64 && v.len() <= 32 << 10);
+    p.into_iter().take(64).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ui_prefs_keep_only_our_short_values() {
+        let p = |k: &str, v: &str| (k.to_string(), v.to_string());
+        let kept = clean_prefs([p("g2boost.locale", "en"), p("other.key", "x"), p("g2boost.big", &"x".repeat(40 << 10))].into());
+        assert_eq!(kept, [p("g2boost.locale", "en")].into());
+    }
 
     #[test]
     fn sanitize_drops_unknown_categories_bad_exes_and_clamps() {

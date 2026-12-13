@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { pref, setPref } from "@/lib/prefs";
 import { en } from "@/locales/en";
 import { ptBR } from "@/locales/pt-BR";
 
@@ -11,13 +12,8 @@ const STORAGE_KEY = "g2boost.locale";
 const DEFAULT_LOCALE: Locale = "pt-BR";
 
 function readStoredLocale(): Locale {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    if (v && v in LOCALES) return v as Locale;
-  } catch {
-    /* storage unavailable: fall through */
-  }
-  return DEFAULT_LOCALE;
+  const v = pref(STORAGE_KEY);
+  return v && v in LOCALES ? (v as Locale) : DEFAULT_LOCALE;
 }
 
 type Ctx = {
@@ -32,11 +28,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(readStoredLocale);
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
-    try {
-      localStorage.setItem(STORAGE_KEY, l);
-    } catch {
-      /* ignore */
-    }
+    setPref(STORAGE_KEY, l);
   }, []);
   const t = useCallback(
     (key: I18nKey, params?: Params) => {

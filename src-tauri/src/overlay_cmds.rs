@@ -205,7 +205,7 @@ fn set_visible(app: &AppHandle, want: Option<bool>) -> Result<(), String> {
 }
 
 fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
-    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
+    super::with_profile(WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into())))
         .title("G2 Boost overlay")
         .transparent(true)
         .decorations(false)

@@ -25,6 +25,7 @@ import { dnsVerdict } from "@/lib/dns";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { goTo } from "@/lib/jobs";
 import { usePageData } from "@/lib/luli";
+import { pref, setPref } from "@/lib/prefs";
 import { type Progress, runSpeedTest, type SpeedResult } from "@/lib/speedtest";
 import { cn, formatBytes, formatMbps, formatMs } from "@/lib/utils";
 
@@ -61,20 +62,8 @@ type Answer = "all" | "choose" | "later";
 
 /** Plan speed is a display aid only (the percentage): kept in this viewer's webview. */
 const PLAN_KEY = "g2boost.netdiag.plan";
-function loadPlan(): string {
-  try {
-    return localStorage.getItem(PLAN_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-function savePlan(v: string) {
-  try {
-    localStorage.setItem(PLAN_KEY, v);
-  } catch {
-    /* private mode: the field still works for this run */
-  }
-}
+const loadPlan = () => pref(PLAN_KEY) ?? "";
+const savePlan = (v: string) => setPref(PLAN_KEY, v);
 
 /** An app counts as "heavy" from 1 MB/s (8 Mbps) either way. */
 const HEAVY_BPS = 1_000_000;
