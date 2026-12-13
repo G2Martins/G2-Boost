@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado (rodada 12, 2026-12-13): revisão geral
+## 0.11.0 (2026-12-13): navegador lento, DNS completo, busca e telas que respondem
 
 ### Novo
 - **PC Boost › Navegador:** mostra se a placa de vídeo está desenhando as páginas, quanto pesam as páginas e as extensões, e se a demora vem da rede ou não. Um clique religa a aceleração gráfica no Edge, Chrome e Brave (com backup).
@@ -12,7 +12,6 @@
 - **Luli com chave do Claude:** chaves criadas para a organização inteira davam erro 400 em toda pergunta. O cartão agora explica e oferece as duas saídas; passo a passo e links atualizados para cada provedor.
 - **DNS:** trocar o DNS só mexia no IPv4 e o Windows continuava usando o roteador pelo IPv6. Agora troca e restaura os dois.
 - **DNS:** o app só recomenda trocar quando a diferença dá para sentir; a rota dos jogos mandava trocar sempre.
-
 - **Teste de velocidade e Diagnóstico:** o ping com a linha cheia e a nota de bufferbloat saíam muito piores do que são (517 ms numa linha de 2 ms), porque a medida esperava na fila do próprio teste.
 - **Jogos:** o app podia escolher o programa errado do jogo (no Counter-Strike 2, uma ferramenta no lugar do `cs2.exe`), e os ajustes de placa de vídeo iam para ele. Agora usa o que o Windows viu rodando como jogo. Se você já tinha ligado um ajuste de placa de vídeo num jogo com o programa errado, desligue e ligue de novo.
 - **Inicialização:** programas abertos mas pequenos apareciam como "fechado agora".
