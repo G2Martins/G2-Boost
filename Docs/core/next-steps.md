@@ -29,7 +29,7 @@ Ordem pensada pela dor: o C: do dono está com 40 GB livres e os scripts .bat es
 | Segurança | escrita única conferida no arquivo aberto, DLL só da System32, MCP sem confirmação apressada | ✅ |
 | Ponytail | histórico único, páginas sob demanda (primeiro script de 1,1 MB para 139 KB), código morto fora | ✅ |
 
-**Aberto (segurança):** o perfil do WebView2 fica numa pasta que o usuário comum grava, mesmo com o app elevado; a janela do overlay pode chamar os comandos do app; `run_console` do MCP faz ping e consulta DNS sem confirmação.
+**Aberto (segurança):** com o app elevado aberto, um programa da mesma conta ainda pode mexer no processo do WebView2, que roda sem administrador; fechar de vez exige separar a janela de um serviço elevado ([protected-storage.md](../security/protected-storage.md)). O resto desta lista foi fechado na 0.12.0.
 
 ## Rodada 9 (2026-10-25, pedido do dono: prints do Galdino Control v2.2.1, "máximo de features que fazem sentido juntas", capas dos jogos, interface com efeitos sem cara de IA, revisão ponytail e release com instalador + portátil)
 

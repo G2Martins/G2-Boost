@@ -18,7 +18,7 @@
 - Mais movimento na interface, sempre em resposta a algo; respeita a opção do Windows de reduzir animações.
 
 ### Segurança
-- Como administrador, o perfil da janela do app fica numa pasta que outros programas não alteram.
+- Como administrador, a janela do app abre sempre com um perfil novo e vazio: nada que outro programa tenha deixado preparado antes é usado.
 - A janela do overlay não aciona mais comandos do app.
 - O Claude precisa do seu "Sim" para procurar um nome na internet que não seja um site conhecido.
 

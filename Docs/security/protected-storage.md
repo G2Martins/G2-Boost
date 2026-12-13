@@ -1,6 +1,6 @@
 # Armazenamento protegido e pasta de instalação (o que o app elevado confia)
 
-**Última revisão:** 2026-12-13 (perfil do WebView2 no store quando elevado; comandos só para a janela principal; rodada 12: gravação conferida pelo handle, variáveis de ambiente, DLLs) · Código: `crates/core/src/protect.rs` (store, migração, DACL da pasta de instalação, regra da cadeia do exe), usuários em `registry.rs` (`backups_dir`, `load_backup`/`save_backup`), `dns.rs`, `apps.rs` (desfazer da remoção), `nicpower.rs`/`exposure.rs`/`peripherals.rs`/`gamemode.rs` (pelo `registry`); shell `src-tauri/src/lib.rs` (`setup`, `autostart_set`); UI `src/pages/settings.tsx`, `src/pages/boost.tsx` (DNS).
+**Última revisão:** 2026-12-13 (perfil do WebView2 novo a cada abertura elevada; comandos só para a janela principal; rodada 12: gravação conferida pelo handle, variáveis de ambiente, DLLs) · Código: `crates/core/src/protect.rs` (store, migração, DACL da pasta de instalação, regra da cadeia do exe), usuários em `registry.rs` (`backups_dir`, `load_backup`/`save_backup`), `dns.rs`, `apps.rs` (desfazer da remoção), `nicpower.rs`/`exposure.rs`/`peripherals.rs`/`gamemode.rs` (pelo `registry`); shell `src-tauri/src/lib.rs` (`setup`, `autostart_set`); UI `src/pages/settings.tsx`, `src/pages/boost.tsx` (DNS).
 
 **Ameaça.** O G2 Boost quase sempre roda elevado ("sempre abrir como administrador"). O data dir (`%LOCALAPPDATA%\G2 Boost`) e pastas como `%LOCALAPPDATA%\Microsoft\WindowsApps` são graváveis por qualquer programa do usuário (malware de integridade média). Tudo o que o app elevado lê dali e transforma em ação de admin é escalonamento de privilégio.
 
@@ -33,10 +33,13 @@
 
 ## Perfil do WebView2 e quem pode chamar o app (2026-12-13)
 
-- **Perfil:** elevado, as janelas usam `%ProgramData%\G2 Boost\secure\webview` (`with_profile` em `src-tauri/src/lib.rs`, na principal e no overlay). Na pasta do usuário, qualquer programa dele podia trocar o que o webview guarda (cache de scripts, armazenamento da página) e, com isso, pedir ao app o que só um administrador faz. Sem store neste PC, o app abre com o perfil comum e registra o motivo: a alternativa seria não abrir.
-- **Preferências da tela** (idioma, tema, menu recolhido, provedor e modelo da Luli): como cada cópia tem o seu perfil, passam por `ui-prefs.json` no data dir (`settings::ui_prefs`, `src/lib/prefs.ts`). Só nomes `g2boost.*` com textos curtos; nenhum é segredo ou permissão, e cada leitor valida o valor. O perfil antigo **não é copiado** para o store: seria importar o que outro programa pode ter escrito.
+- **O que o WebView2 faz:** o processo de navegador dele roda **sempre sem administrador** (integridade média), mesmo com o app elevado, e `--do-not-de-elevate` não muda isso (medido em 2026-12-13, WebView2 158). Uma pasta só de administradores faz a janela não abrir (`0x8000FFFF`) e o app encerrar: a primeira versão desta correção fazia isso e foi barrada no teste elevado.
+- **Perfil:** elevado, cada abertura usa uma pasta nova e vazia, `%ProgramData%\G2 Boost\webview\<unix>-<pid>` (`protect::webview_dir`, `open_main_window` e `with_profile` em `src-tauri/src/lib.rs`, na principal e no overlay). A pasta de cima é só de administradores; a da vez também dá gravação a quem está com a sessão aberta (`IU`). Assim, nada que um programa do usuário tenha deixado preparado (cache de scripts, armazenamento da página) chega à próxima abertura elevada. As antigas são apagadas ao abrir (`clear_old_webviews`; em uso, fica).
+- **O que continua possível:** com o app elevado **aberto**, um programa da mesma conta ainda pode mexer no processo do WebView2 ou na pasta da vez. Permissão de pasta não resolve; a defesa é o core validar tudo que a janela pede (regra zero). Fechar de vez exige separar a janela (sem admin) de um serviço elevado com poucas ações.
+- **Se o WebView2 recusar a pasta**, ou sem store neste PC, o app abre com o perfil comum e registra o motivo: a alternativa seria não abrir.
+- **Preferências da tela** (idioma, tema, menu recolhido, provedor e modelo da Luli): como a cópia elevada começa com um perfil vazio, passam por `ui-prefs.json` no data dir (`settings::ui_prefs`, `src/lib/prefs.ts`). Só nomes `g2boost.*` com textos curtos; nenhum é segredo ou permissão, e cada leitor valida o valor. O perfil antigo **não é copiado**: seria importar o que outro programa pode ter escrito.
 - **Comandos:** `only_main` recusa (`forbidden`) qualquer comando do app que não venha da janela principal. O overlay só escuta os eventos dele.
-- **Teste elevado:** `tools` fora do repositório, `D:\dev\g2boost-tools\elevated-r13.ps1` (perfil criado no store, DACL, app vivo, idioma e tema mantidos).
+- **Teste elevado:** `tools` fora do repositório, `D:\dev\g2boost-tools\elevated-r13.ps1` (pasta nova por abertura, navegador interno no ar, idioma e tema mantidos, pasta antiga apagada, janela abre mesmo se o WebView2 recusar a pasta).
 
 ## Outras portas fechadas na mesma rodada
 

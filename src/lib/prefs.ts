@@ -3,7 +3,7 @@ import { backend } from "@/lib/backend";
 /**
  * Interface choices (language, theme, menu width, AI provider and model). They live in this
  * webview's storage and in a small file of the app's data folder, because the copy opened as
- * administrator keeps a webview profile of its own that nobody else can write to.
+ * administrator starts with a new, empty webview profile every time.
  */
 const OURS = "g2boost.";
 let timer = 0;

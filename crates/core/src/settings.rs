@@ -305,8 +305,8 @@ pub fn save(s: &Settings) -> std::io::Result<Settings> {
 /* ---------------- interface choices ---------------- */
 
 /// What the interface remembers (language, theme, menu width, AI model): `g2boost.*` names with
-/// short texts. Shared by the standard and the administrator copy, whose webview profiles are
-/// apart (Docs/security/protected-storage.md). The file is the user's: the interface checks every
+/// short texts. Shared by the standard and the administrator copy, whose webview profile starts
+/// empty every time (Docs/security/protected-storage.md). The file is the user's: the interface checks every
 /// value it reads, and nothing here is a secret or a permission.
 pub fn ui_prefs() -> BTreeMap<String, String> {
     let read = std::fs::File::open(ui_prefs_file()).ok().and_then(|f| {

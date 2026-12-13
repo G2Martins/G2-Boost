@@ -2436,20 +2436,37 @@ fn net_open_reset() -> Result<(), String> {
     netrepair::open_network_reset().map_err(|e| e.to_string())
 }
 
-/// Elevated, the webview keeps its profile (the scripts it caches, what the page stores) in the
-/// protected store: in the user's own folder, any program of theirs could change what our interface
-/// runs, and the interface can ask for everything an administrator may do.
+/// Where this run keeps the webview profile; `None` = WebView2's default folder. Elevated, a new
+/// folder per run (`protect::webview_dir`): in the usual one, a program of the user could leave
+/// changed scripts for the next elevated start. Every window of a run must use the same one.
+static PROFILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
 fn with_profile<'a, M: Manager<tauri::Wry>>(b: tauri::WebviewWindowBuilder<'a, tauri::Wry, M>) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, M> {
-    if !system::is_elevated() {
-        return b;
+    match PROFILE.lock().unwrap().clone() {
+        Some(dir) => b.data_directory(dir),
+        None => b,
     }
-    match g2boost_core::protect::state_dir() {
-        Ok(dir) => b.data_directory(dir.join("webview")),
-        Err(e) => {
-            eprintln!("webview profile not protected: {e}"); // no store on this PC: the app still has to open
-            b
+}
+
+/// Built here, not from the config alone: the profile folder depends on who runs the app.
+fn open_main_window(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let config = app.config().app.windows.first().cloned().ok_or("no window in tauri.conf.json")?;
+    // Started by the logon task (`--tray`): hidden until the user asks for the window.
+    let tray = std::env::args().any(|a| a == "--tray");
+    let window = || Ok::<_, tauri::Error>(tauri::WebviewWindowBuilder::from_config(app, &config)?.visible(!tray));
+    if system::is_elevated() {
+        match g2boost_core::protect::webview_dir() {
+            Ok(dir) => *PROFILE.lock().unwrap() = Some(dir),
+            Err(e) => eprintln!("no webview folder of our own: {e}"),
         }
     }
+    if let Err(e) = with_profile(window()?).build() {
+        // WebView2 refused our folder: the app still has to open.
+        eprintln!("webview: {e}");
+        *PROFILE.lock().unwrap() = None;
+        window()?.build()?;
+    }
+    Ok(())
 }
 
 type Handler = Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync>;
@@ -2521,11 +2538,7 @@ pub fn run() {
             prio: Mutex::new(prio::Enforcer::default()),
         })
         .setup(|app| {
-            // Built here, not from the config alone: the profile folder depends on who runs the app.
-            let config = app.config().app.windows.first().cloned().ok_or("no window in tauri.conf.json")?;
-            // Started by the logon task (`--tray`): hidden until the user asks for the window.
-            let tray = std::env::args().any(|a| a == "--tray");
-            with_profile(tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.visible(!tray)).build()?;
+            open_main_window(app.handle())?;
             // A Game Mode session left by a crash or a forced exit: put the power plan back first.
             gamemode::stop();
             if system::is_elevated() {
@@ -2536,6 +2549,7 @@ pub fn run() {
                 std::thread::spawn(|| {
                     eprintln!("install folder: {}", g2boost_core::protect::protect_install_dir());
                     let _ = g2boost_core::protect::state_dir();
+                    g2boost_core::protect::clear_old_webviews();
                 });
             }
             watch_uninstalls(app.handle().clone());

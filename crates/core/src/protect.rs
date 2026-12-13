@@ -41,6 +41,10 @@ use crate::safety::{is_reparse, starts_with_dir};
 /// Owner Administrators; SYSTEM and Administrators only, nothing inherited from ProgramData (which
 /// lets Users add files to every folder below it).
 const STORE_SDDL: &str = "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+/// The webview profile of an elevated run: the same, plus modify for whoever is signed in. WebView2
+/// always starts its browser process without administrator rights, even for an elevated app, so a
+/// folder only administrators may open makes the window fail to open.
+const WEBVIEW_SDDL: &str = "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;IU)";
 /// The install folder: the same, plus read and run (0x1200a9) for Users and Authenticated Users.
 const INSTALL_SDDL: &str = "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;OICI;0x1200a9;;;AU)";
 /// On a folder above the exe's: rights that let someone else rename or replace what is on the
@@ -175,6 +179,45 @@ pub fn state_dir() -> io::Result<PathBuf> {
     })
     .clone()
     .ok_or_else(|| io::Error::other("protected_store_unavailable"))
+}
+
+/// A new, empty folder for the webview profile of this elevated run. Nobody else can add to the
+/// folder it is in, so no program prepared what is inside; while the app is open the user's own
+/// programs can write there (WebView2 runs as the user), which no folder permission prevents.
+pub fn webview_dir() -> io::Result<PathBuf> {
+    let root = store_root().ok_or_else(|| io::Error::other("protected_store_unavailable"))?;
+    prepare(&root)?;
+    let all = root.join("webview");
+    ensure(&all)?;
+    let dir = all.join(format!("{}-{}", registry::now_unix(), std::process::id()));
+    create_dir_with(&dir, WEBVIEW_SDDL)?;
+    Ok(dir)
+}
+
+/// Delete the profiles of earlier elevated runs. One in use cannot be renamed and stays; one made
+/// in the last minute may belong to a copy that is still opening. `remove_dir_all` works by
+/// handle and removes a junction inside without following it.
+pub fn clear_old_webviews() {
+    if let Some(root) = store_root()
+        && crate::system::is_elevated()
+        && trusted_dir(&root.join("webview"))
+    {
+        clear_webviews(&root.join("webview"), registry::now_unix());
+    }
+}
+
+fn clear_webviews(all: &Path, now: u64) {
+    for e in std::fs::read_dir(all).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let made = name.split('-').next().and_then(|t| t.parse::<u64>().ok()).unwrap_or(0);
+        if made + 60 > now {
+            continue;
+        }
+        let gone = all.join(format!("{}.old", name.trim_end_matches(".old")));
+        if std::fs::rename(e.path(), &gone).is_ok() {
+            let _ = std::fs::remove_dir_all(&gone);
+        }
+    }
 }
 
 /// Names the migration takes: `<id>.json` (tweaks), `<unix>-<n>.json` (registry keys), the DNS
@@ -377,6 +420,31 @@ mod tests {
         let aside: Vec<_> = std::fs::read_dir(store.parent().unwrap()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".untrusted-")).collect();
         assert_eq!(aside.len(), 1, "the user's folder is renamed aside, never read or deleted");
         assert!(aside[0].path().join(r"secure\backups\svc_x.json").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Old webview profiles go; one in use, or just made, stays; a junction the user's programs left
+    /// inside is removed without touching what it points to.
+    #[test]
+    fn old_webview_profiles_go_but_not_the_ones_in_use() {
+        let root = sandbox("webviews");
+        let (all, elsewhere) = (root.join("webview"), root.join("elsewhere"));
+        for d in ["1000-1", "1000-2", "900-3.old", "5000-4"] {
+            std::fs::create_dir_all(all.join(d).join("EBWebView")).unwrap();
+            std::fs::write(all.join(d).join(r"EBWebView\x"), b"x").unwrap();
+        }
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::write(elsewhere.join("keep.txt"), b"keep").unwrap();
+        crate::cleanup::tests::make_junction(&all.join(r"1000-1\EBWebView\link"), &elsewhere);
+        let in_use = std::fs::File::open(all.join(r"1000-2\EBWebView\x")).unwrap();
+        clear_webviews(&all, 5030);
+        let mut left: Vec<_> = std::fs::read_dir(&all).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, ["1000-2", "5000-4"]);
+        assert!(elsewhere.join("keep.txt").exists());
+        drop(in_use);
+        clear_webviews(&all, 9000);
+        assert_eq!(std::fs::read_dir(&all).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&root);
     }
 
