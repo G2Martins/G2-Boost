@@ -826,23 +826,13 @@ fn run_one(c: &Category, item: &mut ExecItem, tick: &mut Tick) {
 
 /* ---------------- history (local, no paths, no PII) ---------------- */
 
-fn history_file() -> PathBuf {
-    registry::data_dir().join("history.json")
-}
-
 pub fn history() -> Vec<RunRecord> {
-    fs::read_to_string(history_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    registry::read_log("history.json")
 }
 
 /// Append one run (manual, routine or game trigger) to the local history.
 pub fn record_run(r: &RunRecord) {
-    let mut all = history();
-    all.push(r.clone());
-    if all.len() > HISTORY_MAX {
-        let drop = all.len() - HISTORY_MAX;
-        all.drain(..drop);
-    }
-    let _ = registry::write_atomic(&history_file(), serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
+    registry::append_log("history.json", [r.clone()], HISTORY_MAX);
 }
 
 #[cfg(test)]

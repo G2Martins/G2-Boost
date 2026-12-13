@@ -43,6 +43,7 @@ export function ProcsTab({ elevated, query: initial = "" }: { elevated: boolean;
     if (!inTauri || paused) return;
     let alive = true;
     const tick = async () => {
+      if (document.hidden) return; // walking every process for a window nobody sees
       const l = await backend.procsList();
       if (alive && l) setList(l);
     };

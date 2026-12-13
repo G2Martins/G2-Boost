@@ -22,7 +22,7 @@ const LONG_RUN_MS: u64 = 15_000;
 
 // ponytail: app-wide singletons, no `.manage()`; one analysis at a time is all the page needs.
 static ANALYZING: AtomicBool = AtomicBool::new(false);
-/// Stop for this page only: the Painel's own preview keeps `CLEANUP_CANCEL`, so one never cuts the other.
+/// Stop for this page's preview and run; routines and MCP runs use their own flag.
 static SMART_CANCEL: AtomicBool = AtomicBool::new(false);
 /// A preview or run is on Windows' cleanup handlers (holding the servicing lock): only then does
 /// Stop also signal `repair::cancel`, which would otherwise end a Maintenance job running meanwhile.

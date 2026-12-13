@@ -365,15 +365,8 @@ pub fn install(id: &str, upgrade: bool) -> Result<Outcome, WingetError> {
 }
 
 fn log(verb: &str, id: &str, o: &Outcome) {
-    let f = crate::registry::data_dir().join("winget-log.json");
-    let mut all: Vec<serde_json::Value> =
-        std::fs::read_to_string(&f).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    all.push(serde_json::json!({ "at": crate::registry::now_unix(), "action": verb, "id": id, "ok": o.ok, "code": o.code }));
-    let n = all.len();
-    if n > 200 {
-        all.drain(..n - 200);
-    }
-    let _ = crate::registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
+    let line = serde_json::json!({ "at": crate::registry::now_unix(), "action": verb, "id": id, "ok": o.ok, "code": o.code });
+    crate::registry::append_log("winget-log.json", [line], 200);
 }
 
 #[cfg(test)]

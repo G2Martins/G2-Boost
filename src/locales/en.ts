@@ -1400,8 +1400,6 @@ export const en = {
   "boost.procs.help":
     "Processes grouped by executable (e.g. chrome.exe ×24), adding up RAM and the last second of CPU. Windows components are shown for reference only.",
   "boost.procs.system": "Windows",
-  "boost.procs.note":
-    "G2 Boost never closes processes: close the app before playing or take it out of startup.",
   "boost.presets": "System performance improvements",
   "boost.preset.default": "Default",
   "boost.preset.high": "High performance",
@@ -1748,7 +1746,6 @@ export const en = {
   "boost.ram.title": "RAM cleaner",
   "boost.ram.help":
     "Empties the standby cache: it becomes free memory at once. It helps when almost no memory is free; with memory to spare it changes nothing. It never shrinks the memory of open apps: that measurably hurts.",
-  "boost.ram.used": "Used",
   "boost.ram.free": "Free",
   "boost.ram.total": "{total} total",
   "boost.ram.clean": "Clean",
@@ -4118,11 +4115,7 @@ export const en = {
   "admin.gate.settings":
     "Don't want this prompt at launch? Turn off Always open as administrator in Settings.",
   "cleanup.disk.title": "System drive",
-  "cleanup.disk.free": "free",
-  "cleanup.disk.used": "{drive} {used} used of {total}",
   "cleanup.found.title": "Junk found by category",
-  "cleanup.found.total": "{total} in total · {selected} selected",
-  "cleanup.found.empty": "Measure before cleaning: the Preview shows how much each category takes.",
 
   // ── r11:base ──
   "activity.title": "Activity",
@@ -4215,8 +4208,6 @@ export const en = {
   // jobs (pill, sidebar dot, native notification)
   "jobs.cleanup.measure": "Measuring junk",
   "jobs.cleanup.run": "Cleaning",
-  "jobs.volcache.measure": "Measuring system files",
-  "jobs.volcache.run": "Cleaning system files",
   "jobs.disk": "Analyzing the disk",
   "jobs.dupes": "Looking for duplicates",
   "jobs.repair": "Checking the system",

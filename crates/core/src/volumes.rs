@@ -13,7 +13,6 @@
 //! Calls are asynchronous (`ExecMethodAsync` + our sink) on a dedicated MTA thread, so the run can
 //! be cancelled (`CancelAsyncCall`) and progress is picked up if the provider reports it.
 
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -597,21 +596,12 @@ fn run_on(v: &Volume, op: Op, on_progress: &(dyn Fn(Option<u32>) + Sync)) -> Res
 
 /* ---------------- history (volume ids and letters only) ---------------- */
 
-fn history_file() -> PathBuf {
-    registry::data_dir().join("volume-history.json")
-}
-
 pub fn history() -> Vec<Outcome> {
-    std::fs::read_to_string(history_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    registry::read_log("volume-history.json")
 }
 
 fn record(o: &Outcome) {
-    let mut all = history();
-    all.push(o.clone());
-    let skip = all.len().saturating_sub(HISTORY_MAX);
-    all.drain(..skip);
-    let f = history_file();
-    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
+    registry::append_log("volume-history.json", [o.clone()], HISTORY_MAX);
 }
 
 #[cfg(test)]

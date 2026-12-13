@@ -10,7 +10,7 @@ use std::sync::atomic::AtomicU32;
 
 use g2boost_core::boost::{self, PurgeResult, TweakState};
 use g2boost_core::{advisor, apps, boottime, claude_connect, consent, console, context, devices, dns, dupes, firmware, gamemode, games, luli, netconns, netetw, power, prio, procs, qos, registry, secrets, smart, startup, userassist, wlan};
-use g2boost_core::{repair, volcache};
+use g2boost_core::repair;
 use g2boost_core::cleanup::{self, ConfirmToken, ExecItem, PreviewItem, RunRecord, TokenStore};
 use g2boost_core::disk::{self, Node, NodeView, ScanProgress, ScanSummary};
 use g2boost_core::hardware::{self, Profile};
@@ -20,7 +20,7 @@ use g2boost_core::recommend::{self, Facts, Recommendation, Score};
 use g2boost_core::restore::{self, CreateOutcome, RestoreStatus};
 use g2boost_core::routines::{self, Clock, Game, GameWatcher, RoutineState};
 use g2boost_core::settings::{self, Schedule, Settings};
-use g2boost_core::system::{self, DriveInfo, MemoryStatus};
+use g2boost_core::system::{self, DriveInfo};
 use g2boost_core::exposure;
 use g2boost_core::tasksched;
 use g2boost_core::{adlx, nvapi};
@@ -177,11 +177,6 @@ fn list_drives() -> Vec<DriveInfo> {
     system::list_drives()
 }
 
-#[tauri::command]
-fn memory_status() -> Option<MemoryStatus> {
-    system::memory_status()
-}
-
 /* ---------------- boost ---------------- */
 
 #[tauri::command]
@@ -240,28 +235,18 @@ async fn blocking<T: Send + 'static, E: ToString>(f: impl FnOnce() -> Result<T, 
 
 const MAX_CATEGORIES: usize = 64;
 
-/// Stop for the cleanup page's preview and run (`cleanup_cancel`); each one clears it on start.
-/// Routines and MCP runs use their own flag, so Stop never reaches them.
-static CLEANUP_CANCEL: AtomicBool = AtomicBool::new(false);
-
 #[tauri::command]
 async fn cleanup_preview(app: AppHandle, ids: Vec<String>) -> Vec<PreviewItem> {
     if ids.len() > MAX_CATEGORIES {
         return Vec::new();
     }
-    CLEANUP_CANCEL.store(false, Ordering::SeqCst);
     tauri::async_runtime::spawn_blocking(move || {
-        cleanup::preview_live(&ids, &CLEANUP_CANCEL, |p| {
+        cleanup::preview_live(&ids, &AtomicBool::new(false), |p| {
             let _ = app.emit("cleanup:measure", p);
         })
     })
     .await
     .unwrap_or_default()
-}
-
-#[tauri::command]
-fn cleanup_cancel() {
-    CLEANUP_CANCEL.store(true, Ordering::SeqCst);
 }
 
 /// Issued only from the UI's confirmation dialog; single use, 2-minute TTL, bound to `ids`.
@@ -283,9 +268,8 @@ async fn cleanup_execute(
     if !tokens.consume(token, &ids) {
         return Err("bad_token".into());
     }
-    CLEANUP_CANCEL.store(false, Ordering::SeqCst);
     tauri::async_runtime::spawn_blocking(move || {
-        cleanup::execute(&ids, "manual", &CLEANUP_CANCEL, |p| {
+        cleanup::execute(&ids, "manual", &AtomicBool::new(false), |p| {
             let _ = app.emit("cleanup:progress", p);
         })
     })
@@ -926,7 +910,6 @@ async fn dupes_recycle(dup: State<'_, DupState>, paths: Vec<String>) -> Result<d
 struct GamesState {
     list: Mutex<Vec<games::InstalledGame>>,
     refreshed: Mutex<Option<std::time::Instant>>,
-    icons: Mutex<std::collections::HashMap<String, Option<String>>>,
     suppressed: Mutex<Option<String>>,
 }
 
@@ -966,19 +949,6 @@ async fn games_list(app: AppHandle, refresh: bool) -> Result<Vec<GameView>, Stri
     })
     .await
     .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn games_icon(state: State<'_, GamesState>, id: String) -> Result<Option<String>, String> {
-    if let Some(hit) = state.icons.lock().unwrap().get(&id) {
-        return Ok(hit.clone());
-    }
-    let Some(game) = state.list.lock().unwrap().iter().find(|g| g.id == id).cloned() else {
-        return Ok(None);
-    };
-    let icon = tauri::async_runtime::spawn_blocking(move || games::icon(&game)).await.map_err(|e| e.to_string())?;
-    state.icons.lock().unwrap().insert(id, icon.clone());
-    Ok(icon)
 }
 
 #[derive(serde::Serialize)]
@@ -2029,11 +1999,6 @@ async fn procs_reveal(pid: u32, created: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn procs_top() -> Vec<procs::ProcGroup> {
-    tauri::async_runtime::spawn_blocking(|| procs::top(Duration::from_millis(1000), 15)).await.unwrap_or_default()
-}
-
-#[tauri::command]
 async fn firmware_info(state: State<'_, Dashboard>) -> Result<firmware::Firmware, String> {
     let cached = state.profile.lock().unwrap().clone();
     tauri::async_runtime::spawn_blocking(move || firmware::read(&cached.unwrap_or_else(hardware::profile)))
@@ -2047,42 +2012,6 @@ async fn firmware_info(state: State<'_, Dashboard>) -> Result<firmware::Firmware
 struct RepairProgress {
     tool: repair::Tool,
     percent: Option<u32>,
-}
-
-#[tauri::command]
-async fn volcache_preview(app: AppHandle, ids: Vec<String>) -> Result<Vec<volcache::VcItem>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        volcache::preview(&ids, |p| {
-            let _ = app.emit("volcache:progress", p);
-        })
-        .map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// Same single-use token store as the catalog; the `sys_*` ids never overlap catalog ids.
-#[tauri::command]
-fn volcache_confirm(tokens: State<'_, TokenStore>, ids: Vec<String>) -> Result<ConfirmToken, String> {
-    if !volcache::valid_selection(&ids) {
-        return Err("bad_selection".into());
-    }
-    Ok(tokens.issue(ids))
-}
-
-#[tauri::command]
-async fn volcache_execute(app: AppHandle, tokens: State<'_, TokenStore>, token: u64, ids: Vec<String>) -> Result<RunRecord, String> {
-    if !tokens.consume(token, &ids) {
-        return Err("bad_token".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || {
-        volcache::execute(&ids, "manual", |p| {
-            let _ = app.emit("volcache:progress", p);
-        })
-        .map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 
 /// One repair tool, run to the end (the UI confirmed first). Admin only; one job at a time.
@@ -2632,7 +2561,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             list_drives,
-            memory_status,
             boost_state,
             boost_apply,
             boost_visual_fx,
@@ -2680,7 +2608,6 @@ pub fn run() {
             dns_restore,
             startup_list,
             startup_set,
-            procs_top,
             firmware_info,
             power_plans,
             power_activate,
@@ -2728,7 +2655,6 @@ pub fn run() {
             devices_ports,
             devices_known,
             games_list,
-            games_icon,
             game_mode_status,
             game_mode_stop,
             game_servers,
@@ -2743,12 +2669,8 @@ pub fn run() {
             dupes_start,
             dupes_cancel,
             dupes_recycle,
-            volcache_preview,
-            volcache_confirm,
-            volcache_execute,
             repair_run,
             repair_cancel,
-            cleanup_cancel,
             netdiag_cmds::netdiag_pc,
             netdiag_cmds::nic_power_off,
             netdiag_cmds::nic_power_restore,
@@ -2826,7 +2748,6 @@ pub fn run() {
 
             // r9:install
             install_cmds::install_catalog,
-            install_cmds::install_essentials,
             install_cmds::install_status,
             install_cmds::install_confirm,
             install_cmds::install_run,

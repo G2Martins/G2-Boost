@@ -493,6 +493,20 @@ pub fn write_new(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     crate::safety::write_whole(path, bytes, false, guard())
 }
 
+/// A local history file (`<data dir>\<name>`, a JSON list, oldest first). Missing or broken = empty.
+pub fn read_log<T: serde::de::DeserializeOwned>(name: &str) -> Vec<T> {
+    std::fs::read_to_string(data_dir().join(name)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+/// Append to [`read_log`]'s file, keeping the newest `max`. Best effort: a full disk must not break
+/// the change that was just made.
+pub fn append_log<T: Serialize + serde::de::DeserializeOwned>(name: &str, new: impl IntoIterator<Item = T>, max: usize) {
+    let mut all: Vec<T> = read_log(name);
+    all.extend(new);
+    all.drain(..all.len().saturating_sub(max));
+    let _ = write_atomic(&data_dir().join(name), &serde_json::to_vec_pretty(&all).unwrap_or_default());
+}
+
 fn guard() -> Option<fn(&std::path::Path) -> bool> {
     crate::system::is_elevated().then_some(crate::safety::theirs)
 }

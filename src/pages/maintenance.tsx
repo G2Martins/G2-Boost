@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { ElevateButton, useErrorText } from "@/components/elevate-button";
 import { BootOptionsCard, DriveTools } from "@/components/maintenance/drive-tools";
 import { Inside, QuickFixes, SectionRule } from "@/components/maintenance/quick-fixes";
-import { codeKey, elapsed, hex, WeeklyReview } from "@/components/maintenance/weekly-review";
+import { codeKey, hex, WeeklyReview } from "@/components/maintenance/weekly-review";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
 import { Badge, Button, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import {
@@ -24,6 +24,7 @@ import {
   type RepairTool,
   type RepairVerdict,
 } from "@/lib/backend";
+import { clock, useTick } from "@/lib/clock";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +73,6 @@ export function MaintenancePage() {
     adopted?: boolean;
   } | null>(null);
   const [error, setError] = useState<{ card: CardKey; text: string } | null>(null);
-  const [, tick] = useState(0);
   /** A disk check / optimize holds the same servicing slot. */
   const [volBusy, setVolBusy] = useState(false);
   /** So does the weekly review / full repair (its steps show in its own card). */
@@ -98,11 +98,7 @@ export function MaintenancePage() {
     return () => void off.then((u) => u());
   }, []);
 
-  useEffect(() => {
-    if (!run) return;
-    const id = window.setInterval(() => tick((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [run]);
+  useTick(run !== null);
 
   const adopted = run?.adopted === true;
   useEffect(() => {
@@ -288,7 +284,7 @@ export function MaintenancePage() {
                     </span>
                     <span className="num w-20 text-right text-xs text-muted-foreground">
                       {mine.percent !== null ? `${mine.percent}% · ` : ""}
-                      {elapsed(Date.now() - mine.since)}
+                      {clock(Date.now() - mine.since)}
                     </span>
                     <Button variant="ghost" size="sm" onClick={() => void backend.repairCancel()}>
                       <Square className="size-3.5" />
@@ -370,7 +366,7 @@ export function MaintenancePage() {
                       {t(`maintenance.verdict.${o.verdict}` as I18nKey)}
                     </Badge>
                     <span className="num w-12 text-right text-muted-foreground">
-                      {elapsed(o.duration_ms)}
+                      {clock(o.duration_ms)}
                     </span>
                   </li>
                 ))}

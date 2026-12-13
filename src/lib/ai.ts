@@ -10,7 +10,7 @@
  * in capabilities). Keys live in the Windows Credential Manager and are fetched per request.
  * Claude uses the official Anthropic SDK; OpenAI and Gemini use their REST APIs.
  */
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { CLEANUP_CATALOG, TWEAKS } from "@/data/catalogs";
 import { backend, inTauri } from "@/lib/backend";
@@ -672,7 +672,8 @@ export class ClaudeChat {
     signal?: AbortSignal,
   ): Promise<Answer> {
     const sig = requestSignal(signal);
-    const client = new Anthropic({
+    const { default: Claude } = await import("@anthropic-ai/sdk"); // 780 KB: loaded by the first question
+    const client = new Claude({
       apiKey: await key("anthropic"),
       fetch: tauriFetch as unknown as typeof fetch,
       defaultHeaders: workspaceHeader(),

@@ -38,6 +38,7 @@ import {
   type SourceEvent,
 } from "@/lib/backend";
 import { boot } from "@/lib/boot";
+import { clock, useTick } from "@/lib/clock";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { sizeText, usePageData } from "@/lib/luli";
 import { navigate, openOrphans } from "@/lib/nav";
@@ -66,18 +67,6 @@ export function useAppExes(): Record<string, string> {
     };
   }, []);
   return exes;
-}
-
-/** `mm:ss` since `since`, ticking every second. */
-function useClock(since: number, on: boolean) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!on) return;
-    const id = window.setInterval(() => tick((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [on]);
-  const s = Math.max(0, Math.floor((Date.now() - since) / 1000));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
 const SOURCES: { id: CleanSource; icon: ReactNode }[] = [
@@ -557,7 +546,7 @@ function Analyzing({
   nameOf: (id: string) => string;
 }) {
   const { t, locale } = useI18n();
-  const clock = useClock(since, true);
+  useTick();
   const [stopping, setStopping] = useState(false);
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,15rem)_1fr]">
@@ -568,7 +557,7 @@ function Analyzing({
             className="size-2 rounded-full bg-primary motion-safe:animate-pulse-dot"
           />
           {t("clean.analyzing")}
-          <span className="num">{clock}</span>
+          <span className="num">{clock(Date.now() - since)}</span>
         </span>
         <CountUp
           value={found}

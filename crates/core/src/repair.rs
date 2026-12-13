@@ -419,25 +419,12 @@ pub fn run_plan(plan: Plan, restore_label: &str, on_progress: &(dyn Fn(&PlanRunn
         offer_repair: plan == Plan::Weekly && offer_repair(&done),
         steps: done,
     };
-    record_plan(&out);
+    registry::append_log("review-history.json", [out.clone()], 20);
     Ok(out)
 }
 
-fn plan_history_file() -> PathBuf {
-    registry::data_dir().join("review-history.json")
-}
-
 pub fn plan_history() -> Vec<PlanOutcome> {
-    std::fs::read_to_string(plan_history_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
-}
-
-fn record_plan(o: &PlanOutcome) {
-    let mut all = plan_history();
-    all.push(o.clone());
-    let skip = all.len().saturating_sub(20);
-    all.drain(..skip);
-    let f = plan_history_file();
-    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
+    registry::read_log("review-history.json")
 }
 
 /* ---------------- DISM (DismApi.dll) ---------------- */
@@ -799,23 +786,12 @@ pub(crate) fn parse_mrt(log: &str) -> MrtSummary {
 
 /* ---------------- history (no paths) ---------------- */
 
-fn history_file() -> PathBuf {
-    registry::data_dir().join("repair-history.json")
-}
-
 pub fn history() -> Vec<Outcome> {
-    std::fs::read_to_string(history_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    registry::read_log("repair-history.json")
 }
 
 fn record(o: &Outcome) {
-    let mut all = history();
-    all.push(o.clone());
-    if all.len() > HISTORY_MAX {
-        let drop = all.len() - HISTORY_MAX;
-        all.drain(..drop);
-    }
-    let f = history_file();
-    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
+    registry::append_log("repair-history.json", [o.clone()], HISTORY_MAX);
 }
 
 #[cfg(test)]

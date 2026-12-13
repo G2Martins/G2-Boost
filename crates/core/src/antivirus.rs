@@ -440,12 +440,7 @@ struct LogLine {
 
 /// When the exclusion was added or removed (no paths).
 fn log(action: &str) {
-    let f = registry::data_dir().join("antivirus-log.json");
-    let mut all: Vec<LogLine> = std::fs::read_to_string(&f).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    all.push(LogLine { at: registry::now_unix(), action: action.to_string() });
-    let skip = all.len().saturating_sub(20);
-    all.drain(..skip);
-    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
+    registry::append_log("antivirus-log.json", [LogLine { at: registry::now_unix(), action: action.to_string() }], 20);
 }
 
 /// Add this exe to Defender's exclusions (admin, after the UI's confirmation). The rule is

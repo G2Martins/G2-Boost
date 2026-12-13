@@ -25,6 +25,7 @@ import {
   type MaintStepOutcome,
   type MaintStepState,
 } from "@/lib/backend";
+import { clock, useTick } from "@/lib/clock";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -77,11 +78,6 @@ export function codeKey(code: number): I18nKey | null {
 
 export const hex = (code: number) => `0x${code.toString(16).toUpperCase().padStart(8, "0")}`;
 
-export function elapsed(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
 type Running = MaintPlanRunning & { since: number; adopted?: boolean };
 
 /**
@@ -109,7 +105,6 @@ export function WeeklyReview({
   const [running, setRunning] = useState<Running | null>(null);
   const [confirm, setConfirm] = useState<MaintPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [, tick] = useState(0);
 
   useEffect(() => {
     backend.maintPlanHistory().then((h) => setHistory(h ?? []));
@@ -124,11 +119,7 @@ export function WeeklyReview({
 
   useEffect(() => onRunning(running !== null), [running, onRunning]);
 
-  useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => tick((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
+  useTick(running !== null);
 
   // Started before this page mounted: nobody awaits it here, so poll for the end.
   const adopted = running?.adopted === true;
@@ -237,7 +228,7 @@ export function WeeklyReview({
               <span className="num text-xs text-muted-foreground">
                 {t("maint3.review.running", { n: running.index + 1, total: running.total })}
                 {" · "}
-                {elapsed(Date.now() - running.since)}
+                {clock(Date.now() - running.since)}
               </span>
               <Button variant="ghost" size="sm" onClick={() => void backend.repairCancel()}>
                 <Square className="size-3.5" />

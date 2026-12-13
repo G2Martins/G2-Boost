@@ -7,7 +7,6 @@
 //! checked again (still installed, still allowlisted, never on [`NEVER`]) right before removal.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -203,20 +202,12 @@ struct LogEntry {
     error: Option<String>,
 }
 
-fn log_file() -> PathBuf {
-    registry::data_dir().join("debloat-apps-log.json")
-}
+const LOG_FILE: &str = "debloat-apps-log.json";
 
 /// Last 200 removals (`debloat-apps-log.json`): when, which app, result. No paths, no PII.
 fn log(run: &[Removed]) {
-    let mut all: Vec<LogEntry> = std::fs::read_to_string(log_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let at = registry::now_unix();
-    all.extend(run.iter().map(|r| LogEntry { at, name: r.name.clone(), ok: r.ok, error: r.error.clone() }));
-    let n = all.len();
-    if n > 200 {
-        all.drain(..n - 200);
-    }
-    let _ = registry::write_atomic(&log_file(), serde_json::to_string(&all).unwrap_or_default().as_bytes());
+    registry::append_log(LOG_FILE, run.iter().map(|r| LogEntry { at, name: r.name.clone(), ok: r.ok, error: r.error.clone() }), 200);
 }
 
 #[cfg(test)]

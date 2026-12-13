@@ -1,6 +1,6 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { LucideProvider, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { ActivityEffects } from "@/components/shell/activity";
 import { AdminGate } from "@/components/shell/admin-gate";
 import { AppShell, type Route } from "@/components/shell/app-shell";
@@ -12,58 +12,45 @@ import { I18nProvider, useI18n } from "@/lib/i18n";
 import { setHere, startJobs } from "@/lib/jobs";
 import { LuliProvider } from "@/lib/luli";
 import { emitDrop, navigate, onNavigate, openOrphans } from "@/lib/nav";
-import { ActivityPage } from "@/pages/activity";
-import { AiPage } from "@/pages/ai";
-import { AppsPage } from "@/pages/apps";
-import { BoostPage } from "@/pages/boost";
-import { CleanupPage } from "@/pages/cleanup";
-import { ConnectionsPage } from "@/pages/connections";
-import { ConsolePage } from "@/pages/console";
 import { DashboardPage } from "@/pages/dashboard";
-import { DebloatPage } from "@/pages/debloat";
-import { DiskPage } from "@/pages/disk";
-import { GamesPage } from "@/pages/games";
-import { GpuPage } from "@/pages/gpu";
-import { HwMonitorPage } from "@/pages/hwmonitor";
-import { MaintenancePage } from "@/pages/maintenance";
-import { MonitorTestPage } from "@/pages/monitortest";
-import { MouseTestPage } from "@/pages/mousetest";
-import { MyPcPage } from "@/pages/mypc";
-import { NetworkPage } from "@/pages/network";
-import { OverlayPage } from "@/pages/overlay";
-import { PacketLossPage } from "@/pages/packetloss";
-import { PeripheralsPage } from "@/pages/peripherals";
-import { ProfilesPage } from "@/pages/profiles";
-import { SecurityPage } from "@/pages/security";
-import { SettingsPage } from "@/pages/settings";
-import { SetupPage } from "@/pages/setup";
 
-const PAGES: Record<Route, () => React.JSX.Element> = {
-  dashboard: DashboardPage,
-  disk: DiskPage,
-  cleanup: CleanupPage,
-  apps: AppsPage,
-  network: NetworkPage,
-  games: GamesPage,
-  boost: BoostPage,
-  console: ConsolePage,
-  ai: AiPage,
-  connections: ConnectionsPage,
-  activity: ActivityPage,
-  settings: SettingsPage,
-  maintenance: MaintenancePage,
-  gpu: GpuPage,
-  security: SecurityPage,
-  mypc: MyPcPage,
-  hwmonitor: HwMonitorPage,
-  setup: SetupPage,
-  debloat: DebloatPage,
-  peripherals: PeripheralsPage,
-  profiles: ProfilesPage,
-  overlay: OverlayPage,
-  mousetest: MouseTestPage,
-  monitortest: MonitorTestPage,
-  packetloss: PacketLossPage,
+/** Every page but the first one shown is its own chunk: the window opens without parsing them. */
+const LOAD = {
+  disk: () => import("@/pages/disk").then((m) => ({ default: m.DiskPage })),
+  cleanup: () => import("@/pages/cleanup").then((m) => ({ default: m.CleanupPage })),
+  apps: () => import("@/pages/apps").then((m) => ({ default: m.AppsPage })),
+  network: () => import("@/pages/network").then((m) => ({ default: m.NetworkPage })),
+  games: () => import("@/pages/games").then((m) => ({ default: m.GamesPage })),
+  boost: () => import("@/pages/boost").then((m) => ({ default: m.BoostPage })),
+  console: () => import("@/pages/console").then((m) => ({ default: m.ConsolePage })),
+  ai: () => import("@/pages/ai").then((m) => ({ default: m.AiPage })),
+  connections: () => import("@/pages/connections").then((m) => ({ default: m.ConnectionsPage })),
+  activity: () => import("@/pages/activity").then((m) => ({ default: m.ActivityPage })),
+  settings: () => import("@/pages/settings").then((m) => ({ default: m.SettingsPage })),
+  maintenance: () => import("@/pages/maintenance").then((m) => ({ default: m.MaintenancePage })),
+  gpu: () => import("@/pages/gpu").then((m) => ({ default: m.GpuPage })),
+  security: () => import("@/pages/security").then((m) => ({ default: m.SecurityPage })),
+  mypc: () => import("@/pages/mypc").then((m) => ({ default: m.MyPcPage })),
+  hwmonitor: () => import("@/pages/hwmonitor").then((m) => ({ default: m.HwMonitorPage })),
+  setup: () => import("@/pages/setup").then((m) => ({ default: m.SetupPage })),
+  debloat: () => import("@/pages/debloat").then((m) => ({ default: m.DebloatPage })),
+  peripherals: () => import("@/pages/peripherals").then((m) => ({ default: m.PeripheralsPage })),
+  profiles: () => import("@/pages/profiles").then((m) => ({ default: m.ProfilesPage })),
+  overlay: () => import("@/pages/overlay").then((m) => ({ default: m.OverlayPage })),
+  mousetest: () => import("@/pages/mousetest").then((m) => ({ default: m.MouseTestPage })),
+  monitortest: () => import("@/pages/monitortest").then((m) => ({ default: m.MonitorTestPage })),
+  packetloss: () => import("@/pages/packetloss").then((m) => ({ default: m.PacketLossPage })),
+} satisfies Record<
+  Exclude<Route, "dashboard">,
+  () => Promise<{ default: () => React.JSX.Element }>
+>;
+const LAZY: Partial<Record<Route, React.ComponentType>> = Object.fromEntries(
+  Object.entries(LOAD).map(([r, load]) => [r, lazy(load)]),
+);
+const PAGES = { ...LAZY, dashboard: DashboardPage } as Record<Route, React.ComponentType>;
+/** Once the first page is up, fetch the others in the background: changing pages stays instant. */
+const preload = () => {
+  for (const load of Object.values(LOAD)) void load();
 };
 
 const isRoute = (r: string | null | undefined): r is Route => !!r && r in PAGES;
@@ -121,6 +108,10 @@ export default function App() {
     };
     document.addEventListener("pointermove", move, { passive: true });
     return () => document.removeEventListener("pointermove", move);
+  }, []);
+  useEffect(() => {
+    const id = window.setTimeout(preload, 1500);
+    return () => window.clearTimeout(id);
   }, []);
   // r11:activity: jobs and the bell listen from boot, so leaving a page never loses its progress.
   useEffect(startJobs, []);
@@ -209,7 +200,9 @@ export default function App() {
               {ready ? (
                 // Only the content area enters (200 ms, 4 px); the shell stays still.
                 <div key={route} className="route-enter min-h-full">
-                  <Page />
+                  <Suspense>
+                    <Page />
+                  </Suspense>
                 </div>
               ) : null}
             </AppShell>

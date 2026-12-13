@@ -4,14 +4,9 @@ import { Rail } from "@/components/apps/updates-tab";
 import { CountUp } from "@/components/ui/count-up";
 import { Button, Card } from "@/components/ui/primitives";
 import type { CleanupProgress } from "@/lib/backend";
+import { clock, useTick } from "@/lib/clock";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { cn, formatBytes } from "@/lib/utils";
-
-/** `mm:ss` of a duration in milliseconds. */
-function clock(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
 
 /** Seconds on one item before the panel says it is a big one and the app is still on it. */
 const SLOW_STEP_SECS = 20;
@@ -48,17 +43,13 @@ export function LivePanel({
   noteOf?: (id: string) => I18nKey | undefined;
 }) {
   const { t, locale } = useI18n();
-  const [, tick] = useState(0);
+  useTick();
   const [stopping, setStopping] = useState(false);
   const stepAt = useRef(Date.now());
   const current = live.current;
   useEffect(() => {
     stepAt.current = current ? Date.now() : 0;
   }, [current]);
-  useEffect(() => {
-    const id = window.setInterval(() => tick((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const now = Date.now();
   const stepSecs = current ? Math.floor((now - stepAt.current) / 1000) : 0;

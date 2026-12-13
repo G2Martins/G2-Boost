@@ -22,6 +22,7 @@ import {
   type VolumeProgress,
   type VolumeVerdict,
 } from "@/lib/backend";
+import { clock, useTick } from "@/lib/clock";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { cn, formatBytes } from "@/lib/utils";
 
@@ -57,11 +58,6 @@ type Job = {
   adopted?: boolean;
 };
 
-function elapsed(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
 /** Method return values in decimal (40001, 43001...), HRESULTs in hex. */
 const codeText = (code: number) =>
   code >= 0x80000000 ? `0x${code.toString(16).toUpperCase()}` : String(code);
@@ -86,7 +82,6 @@ export function DriveTools({
   const [job, setJob] = useState<Job | null>(null);
   const [confirm, setConfirm] = useState<{ op: VolumeOp; volume: string } | null>(null);
   const [error, setError] = useState<{ op: VolumeOp; volume: string; text: string } | null>(null);
-  const [, tick] = useState(0);
 
   const refresh = async () => {
     const [v, h] = await Promise.all([backend.volumesList(), backend.volumesHistory()]);
@@ -117,11 +112,7 @@ export function DriveTools({
 
   useEffect(() => onRunning(job !== null), [job, onRunning]);
 
-  useEffect(() => {
-    if (!job) return;
-    const id = window.setInterval(() => tick((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [job]);
+  useTick(job !== null);
 
   // Started before this page mounted: nobody awaits it here, so poll for the end.
   const adopted = job?.adopted === true;
@@ -404,7 +395,7 @@ function VolumeRow({
           </span>
           <span className="num w-20 text-right text-xs text-muted-foreground">
             {job.percent !== null ? `${job.percent}% · ` : ""}
-            {elapsed(Date.now() - job.since)}
+            {clock(Date.now() - job.since)}
           </span>
           <Button variant="ghost" size="sm" onClick={() => void backend.repairCancel()}>
             <Square className="size-3.5" />

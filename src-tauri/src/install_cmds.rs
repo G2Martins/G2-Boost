@@ -14,12 +14,6 @@ pub fn install_catalog() -> Vec<&'static catalog::Entry> {
     catalog::all().iter().collect()
 }
 
-/// The default set for a freshly formatted PC (the post-format wizard reads this too).
-#[tauri::command]
-pub fn install_essentials() -> Vec<&'static str> {
-    catalog::essentials().iter().map(|e| e.id).collect()
-}
-
 /// Which catalog apps are installed (`winget list` plus the registry). `refresh` skips the
 /// ten-minute cache. The installed list it reads is kept in the shell, so the tile's icon
 /// (`apps_icon`) and the native uninstaller (`apps_uninstall`) find the same app by id.

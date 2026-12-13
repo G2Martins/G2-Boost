@@ -140,7 +140,7 @@ export function GamesPage() {
   useEffect(() => {
     void load();
     // "Playing" flags change without an event for games without Game Mode: refresh now and then.
-    const id = setInterval(() => void load(), 15_000);
+    const id = setInterval(() => document.hidden || void load(), 15_000);
     const off = backend.on<GameModeSession | null>("gamemode:changed", (s) => {
       setSession(s);
       void load();

@@ -95,12 +95,6 @@ export type DriveInfo = {
   free_bytes: number;
 };
 
-export type MemoryStatus = {
-  total_bytes: number;
-  avail_bytes: number;
-  load_percent: number;
-};
-
 export type Probe =
   | { kind: "reply"; from: string; rtt_ms: number }
   | { kind: "ttl_expired"; from: string; rtt_ms: number }
@@ -681,13 +675,6 @@ export type StartupItem = {
   /** The program it starts, when it exists (its icon; the link to the RAM list). */
   exe: string | null;
 };
-export type ProcGroup = {
-  name: string;
-  count: number;
-  ram_bytes: number;
-  cpu_pct: number;
-  system: boolean;
-};
 export type Firmware = {
   boot_mode: "uefi" | "legacy" | null;
   secure_boot: boolean | null;
@@ -986,7 +973,6 @@ export const backend = {
   claudeDisconnect: (client: ClaudeClient) =>
     callOrThrow<ClaudeTarget[]>("claude_disconnect", { client }),
   listDrives: () => call<DriveInfo[]>("list_drives"),
-  memoryStatus: () => call<MemoryStatus>("memory_status"),
 
   diskScanStart: (root: string) => callOrThrow<void>("disk_scan_start", { root }),
   diskScanCancel: () => call<void>("disk_scan_cancel"),
@@ -1013,8 +999,6 @@ export const backend = {
   cleanupExecute: (token: number, ids: string[]) =>
     callOrThrow<RunRecord>("cleanup_execute", { token, ids }),
   cleanupHistory: () => call<RunRecord[]>("cleanup_history"),
-  /** Stop the page's preview or run between files (what was already freed stays freed). */
-  cleanupCancel: () => call<void>("cleanup_cancel"),
 
   settingsGet: () => call<Settings>("settings_get"),
   settingsSet: (settings: Settings) => callOrThrow<Settings>("settings_set", { settings }),
@@ -1022,7 +1006,6 @@ export const backend = {
   autostartSet: (on: boolean) => callOrThrow<AutostartStatus>("autostart_set", { on }),
   routineStatus: () => call<RoutineStatus>("routine_status"),
   gamesList: (refresh = false) => call<GameEntry[]>("games_list", { refresh }),
-  gamesIcon: (id: string) => call<string | null>("games_icon", { id }),
   gameModeStatus: () => call<GameModeSession | null>("game_mode_status"),
   gameModeStop: () => call<GameModeSession | null>("game_mode_stop"),
   gameServers: (id: string) =>
@@ -1073,7 +1056,6 @@ export const backend = {
   startupList: () => call<StartupItem[]>("startup_list"),
   startupSet: (location: StartupLocation, name: string, enabled: boolean) =>
     callOrThrow<StartupItem>("startup_set", { location, name, enabled }),
-  procsTop: () => call<ProcGroup[]>("procs_top"),
   powerPlans: () => call<PowerPlans>("power_plans"),
   powerActivate: (guid: string) => callOrThrow<void>("power_activate", { guid }),
   powerCreateMax: () => callOrThrow<string>("power_create_max"),
@@ -1107,10 +1089,6 @@ export const backend = {
   firmwareInfo: () => call<Firmware>("firmware_info"),
   traceHost: (host: string, maxHops: number, probes: number, timeoutMs: number) =>
     callOrThrow<Hop[]>("trace_host", { host, maxHops, probes, timeoutMs }),
-  volcachePreview: (ids: string[]) => callOrThrow<VolCacheItem[]>("volcache_preview", { ids }),
-  volcacheConfirm: (ids: string[]) => callOrThrow<ConfirmToken>("volcache_confirm", { ids }),
-  volcacheExecute: (token: number, ids: string[]) =>
-    callOrThrow<RunRecord>("volcache_execute", { token, ids }),
   repairRun: (tool: RepairTool) => callOrThrow<RepairOutcome>("repair_run", { tool }),
   repairCancel: () => call<void>("repair_cancel"),
   repairStatus: () => call<RepairStatus>("repair_status"),
@@ -1226,8 +1204,6 @@ export const backend = {
   // r9:install
   /* Instalar: the curated winget catalog, what is installed, and the one-at-a-time batch installer. */
   installCatalog: () => call<InstallEntry[]>("install_catalog"),
-  /** Ids of the "essentials" preset (also the post-format wizard's starting point). */
-  installEssentials: async () => (await call<string[]>("install_essentials")) ?? [],
   /** `refresh` skips the core's ten-minute cache of `winget list`. */
   installStatus: (refresh: boolean) => call<InstallStatus>("install_status", { refresh }),
   installConfirm: (ids: string[]) => callOrThrow<ConfirmToken>("install_confirm", { ids }),

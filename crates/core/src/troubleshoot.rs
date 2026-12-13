@@ -448,21 +448,12 @@ fn print_queue(steps: &mut Vec<Step>) -> Result<(), FixError> {
 
 /* ---------------- history ---------------- */
 
-fn history_file() -> PathBuf {
-    registry::data_dir().join("fixes-history.json")
-}
-
 pub fn history() -> Vec<Outcome> {
-    std::fs::read_to_string(history_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    registry::read_log("fixes-history.json")
 }
 
 fn record(o: &Outcome) {
-    let mut all = history();
-    all.push(o.clone());
-    let skip = all.len().saturating_sub(HISTORY_MAX);
-    all.drain(..skip);
-    let f = history_file();
-    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
+    registry::append_log("fixes-history.json", [o.clone()], HISTORY_MAX);
 }
 
 #[cfg(test)]

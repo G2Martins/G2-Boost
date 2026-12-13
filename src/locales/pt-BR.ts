@@ -1405,8 +1405,6 @@ export const ptBR = {
   "boost.procs.help":
     "Processos agrupados pelo executável (ex.: chrome.exe ×24), somando RAM e CPU do último segundo. Componentes do Windows aparecem só para referência.",
   "boost.procs.system": "Windows",
-  "boost.procs.note":
-    "O G2 Boost não fecha processos: feche o app antes de jogar ou tire-o da inicialização.",
   "boost.presets": "Melhorias no desempenho do sistema",
   "boost.preset.default": "Padrão",
   "boost.preset.high": "Alto desempenho",
@@ -1754,7 +1752,6 @@ export const ptBR = {
   "boost.ram.title": "Limpeza de RAM",
   "boost.ram.help":
     "Esvazia o cache em espera (standby): vira memória livre na hora. Ajuda quando quase não há memória livre; com memória sobrando não muda nada. Nunca encolhe a memória dos apps abertos: isso comprovadamente piora.",
-  "boost.ram.used": "Usado",
   "boost.ram.free": "Livre",
   "boost.ram.total": "{total} total",
   "boost.ram.clean": "Limpar",
@@ -4141,11 +4138,7 @@ export const ptBR = {
   "admin.gate.settings":
     "Não quer este pedido ao abrir? Desligue Sempre abrir como administrador em Configurações.",
   "cleanup.disk.title": "Disco do sistema",
-  "cleanup.disk.free": "livres",
-  "cleanup.disk.used": "{drive} {used} usados de {total}",
   "cleanup.found.title": "Lixo encontrado por categoria",
-  "cleanup.found.total": "{total} no total · {selected} selecionados",
-  "cleanup.found.empty": "Meça antes de limpar: a Prévia mostra quanto cada categoria ocupa.",
 
   // ── r11:base · central de atividade, rotas novas (rodada 11, base) ──
   "activity.title": "Atividade",
@@ -4238,8 +4231,6 @@ export const ptBR = {
   // jobs (pill, sidebar dot, native notification)
   "jobs.cleanup.measure": "Medindo o lixo",
   "jobs.cleanup.run": "Limpando",
-  "jobs.volcache.measure": "Medindo arquivos do sistema",
-  "jobs.volcache.run": "Limpando arquivos do sistema",
   "jobs.disk": "Analisando o disco",
   "jobs.dupes": "Procurando duplicados",
   "jobs.repair": "Verificando o sistema",
