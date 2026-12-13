@@ -1,9 +1,8 @@
 import { HardDrive, TriangleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
 import { ElevateButton } from "@/components/elevate-button";
 import { rise } from "@/components/shell/page-header";
 import { Badge, Card, CardTitle, Skeleton } from "@/components/ui/primitives";
-import { backend, type DiskHealth, type HealthStatus } from "@/lib/backend";
+import type { DiskHealth, HealthStatus } from "@/lib/backend";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { formatBytes } from "@/lib/utils";
 
@@ -15,12 +14,15 @@ const TONE: Record<HealthStatus, "success" | "warning" | "danger" | "neutral"> =
 };
 
 /** Each drive's own health report (NVMe health log / SATA S.M.A.R.T.), and what got worse. */
-export function DiskHealthCard({ elevated }: { elevated: boolean }) {
+export function DiskHealthCard({
+  drives,
+  elevated,
+}: {
+  /** null = still reading. The page reads it once and shares it with the portrait. */
+  drives: DiskHealth[] | null;
+  elevated: boolean;
+}) {
   const { t, locale } = useI18n();
-  const [drives, setDrives] = useState<DiskHealth[] | null>(null);
-  useEffect(() => {
-    backend.diskHealth().then((d) => setDrives(d ?? []));
-  }, []);
   const needsAdmin = !elevated && (drives ?? []).some((d) => d.needs_admin);
   return (
     <Card className="animate-rise" style={rise(6)}>

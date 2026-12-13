@@ -1,6 +1,6 @@
 # Monitor de hardware e Check-up do Meu PC
 
-**Última revisão:** 2026-10-25 · Código: `crates/core/src/hwsensors.rs` (árvore + coleta), `hwcsv.rs` (CSV), `checkup.rs` (medições); acréscimos em `sensors.rs` (`read_all`), `winevents.rs` (`unexpected_shutdowns`, `app_crashes`) e `monitor.rs` (helpers de PDH com visibilidade `pub(crate)`); shell `src-tauri/src/hw_cmds.rs` (`hw_start`, `hw_stop`, `hw_export_csv`, `checkup_run`); UI `src/pages/hwmonitor.tsx` (rota `hwmonitor`), `src/components/checkup.tsx` (aba Check-up do `mypc.tsx`), `src/lib/hw.ts`, `src/lib/checkup.ts`; testes `hwsensors::tests`, `hwcsv::tests`, `checkup::tests`, `winevents::tests`, `tests/hw.test.ts`, `tests/checkup.test.ts`, `e2e/hwmonitor.spec.ts` (+ `e2e/tauri-bridge.ts`, a ponte Tauri falsa). Complementa [dashboard.md](./dashboard.md) (Painel, Meu PC, monitor do Painel) e [../references/speccy-cpuz.md](../references/speccy-cpuz.md) (por que não há driver nosso).
+**Última revisão:** 2026-12-13 (rodada 13: a tela abre por uma frase e pela máquina ao vivo; a tabela completa ficou embaixo, com os grupos fechados) · 2026-10-25 · Código: `crates/core/src/hwsensors.rs` (árvore + coleta), `hwcsv.rs` (CSV), `checkup.rs` (medições); acréscimos em `sensors.rs` (`read_all`), `winevents.rs` (`unexpected_shutdowns`, `app_crashes`) e `monitor.rs` (helpers de PDH com visibilidade `pub(crate)`); shell `src-tauri/src/hw_cmds.rs` (`hw_start`, `hw_stop`, `hw_export_csv`, `checkup_run`); UI `src/pages/hwmonitor.tsx` (rota `hwmonitor`), `src/components/hw/`, `src/components/checkup.tsx` (aba Check-up do `mypc.tsx`), `src/lib/hw.ts`, `src/lib/checkup.ts`; testes `hwsensors::tests`, `hwcsv::tests`, `checkup::tests`, `winevents::tests`, `tests/hw.test.ts`, `tests/checkup.test.ts`, `e2e/hwmonitor.spec.ts` (+ `e2e/tauri-bridge.ts`, a ponte Tauri falsa). Complementa [dashboard.md](./dashboard.md) (Painel, Meu PC, monitor do Painel) e [../references/speccy-cpuz.md](../references/speccy-cpuz.md) (por que não há driver nosso).
 
 ## Monitor de hardware (rota `hwmonitor`)
 
@@ -25,7 +25,44 @@ Uma árvore **dispositivo → grupo → sensor** com valor, mínimo e máximo, a
 
 ### Página
 
-Tabela recolhível (`<table>` semântica, `aria-expanded` nos nós) com **Sensor · Valor · Mínimo · Máximo**, cabeçalho fixo (a lista rola dentro da moldura: o banner da página corta `overflow`, e um `sticky` solto não grudaria na janela), números em `.num` (fonte mono, largura estável: casas fixas por unidade). Barra de ferramentas: contador "N sensores · atualiza a cada 1 s" com ponto vivo, **Recolher tudo** (dobra os dispositivos) / **Expandir tudo** (abre também os grupos), **Zerar mín./máx.** (recomeça do valor da tela) e **Gravar em CSV**. O estado recolhido é lembrado no `localStorage` (só conveniência). Realce de mudança de valor: um tom do accent a 16% que some em 700 ms (`Element.animate`, nunca com movimento reduzido); percentuais ganham um preenchimento fino e os outros um marcador na faixa já vista (transição de posição só com `motion-safe`). Fora do app (navegador) a página pede o app em vez de inventar sensores.
+Três andares: **uma frase**, **a máquina ao vivo** e **todos os sensores**. Código em `src/components/hw/` (`panels.tsx`, `shapes.tsx`, `sensor-table.tsx`), contas puras e o armazém ao vivo em `src/lib/hw.ts`, CSS no bloco `r13:hw` do `index.css`.
+
+**A frase** (`verdict`, testada em `tests/hw.test.ts`): a primeira regra que vale, da pior para a melhor. Carga usa a média de 5 amostras, para um pico de um segundo não virar notícia; sem número na frase, porque ela é lida por leitor de tela (`role="status"`).
+
+| Frase | Quando |
+|---|---|
+| freando por calor (processador / placa de vídeo) | um sensor **Sim/Não** da ferramenta externa diz que há throttling térmico (`throttling`); nunca deduzido do clock |
+| quente demais / esquentando | CPU ≥ 95 / 88 °C, GPU ≥ 90 / 83 °C: os mesmos limites de `advisor::THERMAL` (um teste lê o `advisor.rs` e quebra se divergirem) |
+| quase sem memória para dar aos programas | memória confirmada ≥ 95% do limite |
+| memória quase cheia | ≥ 90% em uso |
+| memória da placa de vídeo quase cheia | ≥ 95% |
+| um disco no limite | tempo ativo ≥ 95% |
+| processador / placa de vídeo no limite | ≥ 90% / ≥ 95% (na placa de vídeo é o esperado em jogo pesado) |
+| uma thread cheia e as outras sobrando | uma thread ≥ 95% com o total abaixo de 60% |
+| trabalhando com folga / tudo tranquilo | CPU ou GPU ≥ 30% / o resto |
+
+O painel de que a frase fala ganha a borda no tom dela.
+
+**A máquina ao vivo:**
+
+- **Processador:** carga total, velocidade, potência e temperatura, e a **fita das threads**: uma linha por thread, um quadrado por segundo, um minuto inteiro; quanto mais forte a brasa, mais ocupada. À direita, as mesmas linhas agora, em barras. Passar o mouse lê um quadrado. Acima de 16 threads somem os números por linha (a forma e o mouse bastam).
+- **Placa de vídeo:** carga em área de 0 a 100%, temperatura, memória de vídeo, potência (contra o limite da placa) e velocidade. Só aparece o que a placa informa (no caminho AMD/Intel, carga e memória).
+- **Memória:** o total dividido em uso, cache do Windows e livre; o último minuto; e a reservada pelos programas contra o limite.
+- **Cada disco e cada rede:** os dois fluxos espelhados numa escala só (leitura ou download para cima, escrita ou upload para baixo), tempo ativo, temperatura, velocidade do link.
+- **Cada leitura** tem valor, último minuto, escala, marcas do menor e do maior desde que a tela abriu (são as que **Zerar mín./máx.** recomeça) e o trecho quente tingido.
+- **Temperatura da CPU sem ferramenta externa = "sem leitura"**, com hachura no lugar do gráfico e a dica de como ligar. Nunca zero, nunca estimada. A escolha do sensor repete a de `sensors::pick_cpu_temp` (mesmos nomes, mesma ordem).
+
+**Todos os sensores:** a tabela completa (`<table>` semântica, `aria-expanded`, cabeçalho fixo com a lista rolando dentro da moldura), **grupos fechados** no começo. Recolher tudo, Expandir tudo e o que a pessoa abriu ficam no `localStorage` (`g2boost.hw.toggled`). A fonte externa ("Sensores externos: HWiNFO") e o contador ficam no topo dela. Gravar em CSV leva tudo, aberto ou não.
+
+**Custo** (roda ao lado de um jogo):
+
+- A página não renderiza a cada amostra: os painéis assinam o armazém (`HwLive`, `useSyncExternalStore`), a tabela só redesenha quando a lista de sensores muda, e cada linha aberta assina a própria leitura.
+- Movimento só por `transform`: o papel de um minuto desliza um passo por amostra (`.hw-paper`, dois nomes de animação iguais que se alternam para recomeçar sem remontar o SVG), a caneta e os preenchimentos andam no mesmo segundo, então linha, caneta e escala chegam juntas. Nada em laço: sem amostra nova, nada se mexe. Os números grandes trocam uma vez por amostra, sem contagem (uma contagem custava uma renderização por quadro: 90% de um núcleo no modo de desenvolvimento).
+- A fita é um canvas desenhado uma vez por amostra, com a cor lida do token (segue o tema).
+- Medido na build de produção, Edge sem GPU (2026-12-13): por segundo, 5 a 7 ms de script com tudo fechado e 13 ms com 466 sensores abertos (40 a 63 ms e 106 ms somando estilo, layout e pintura por software); perto de zero sem amostras.
+- `prefers-reduced-motion`: valores e formas atualizam, nada desliza.
+
+Fora do app (navegador) a página pede o app em vez de inventar sensores.
 
 ### CSV (`hwcsv.rs`)
 
