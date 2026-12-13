@@ -1,8 +1,18 @@
 # Instalar apps (catálogo curado do winget, em lote)
 
-**Última revisão:** 2026-10-25 · Código: `crates/core/src/catalog.rs` (a tabela e a allowlist), `crates/core/src/install.rs` (instalados, lote, histórico), `crates/core/src/winget.rs` (`list`), shell `src-tauri/src/install_cmds.rs`, UI `src/components/apps/install-tab.tsx` (aba **Instalar**, a primeira de **Apps** em `src/pages/apps.tsx`). Sem configuração em `settings.json`.
+**Última revisão:** 2026-12-13 · Código: `crates/core/src/catalog.rs` (a tabela e a allowlist), `crates/core/src/install.rs` (instalados, lote, histórico), `crates/core/src/winget.rs` (`list`), shell `src-tauri/src/install_cmds.rs`, UI `src/components/apps/install-tab.tsx` (aba **Instalar**, a primeira de **Apps** em `src/pages/apps.tsx`). Sem configuração em `settings.json`.
 
 Pedido do dono (rodada 9): instalar vários apps de uma vez, pelo winget, a partir de uma lista curada, sem shell e com a mesma disciplina do "atualizar todos" ([updates.md](./updates.md)). A rota `apps` agora se chama **Apps** e junta Instalar, Instalados, Sobras e Atualizações.
+
+
+## Logos dos apps
+
+Cada app do catálogo mostra o logo oficial no card (o ícone lido do PC vem primeiro, quando o app está instalado; sem logo, as iniciais). Os arquivos ficam em `src/assets/apps/<id winget>.webp` (96x96, fundo transparente, margem normalizada, 2 a 6 KB) e entram no pacote por `import.meta.glob` com `?no-inline` (arquivo de verdade, não base64) em `install-tab.tsx`.
+
+- **De onde vêm:** `tools/catalog_icons.py` tem uma linha por app com a fonte: `d:` = ícones do repositório `homarr-labs/dashboard-icons`; `s:` = os ícones que a página oficial do projeto declara (apple-touch-icon, icon, `/favicon.ico`); `u:` = imagem oficial direta (repositório do projeto). Nunca desenho gerado nem parecido. Download não confiável: só https, até 5 MB, decodificado pelo Pillow e recodificado (o arquivo original nunca entra no repo), SVG nunca.
+- **Rodar:** `python -I tools/catalog_icons.py` (só o que falta), `--force` (refaz tudo), `Id.Do.App ...` (só esses), `--sheet PASTA` (folhas de contato em fundo escuro e claro para conferir à vista). Precisa do Pillow (ferramenta de desenvolvimento, não é dependência do projeto). No máximo 4 downloads ao mesmo tempo.
+- **Adicionar um app:** pôr a linha em `catalog.rs`, a fonte em `S` no script, rodar o script, olhar a folha. Logo preto ou branco que some num dos temas entra em `BACK` (ganha fundo claro). Sem logo raster oficial: entra em `NONE` no script **e** em `NO_LOGO` de `tests/catalog-icons.test.ts` (mostra iniciais).
+- **Teste:** `tests/catalog-icons.test.ts` falha se um app do catálogo não tem arquivo e não está na lista curta de exceções (hoje 23: runtimes sem logo próprio, apps cujo site só publica favicon minúsculo ou a marca de outra empresa, e os dois Claude por só haver cópia não oficial em raster).
 
 ## O catálogo
 
