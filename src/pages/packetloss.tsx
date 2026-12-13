@@ -1,8 +1,18 @@
-import { FileDown, Loader2, Play, Route as RouteIcon, Square, Waypoints } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  FileDown,
+  Loader2,
+  Pencil,
+  Play,
+  Route as RouteIcon,
+  Router,
+  Square,
+  Waypoints,
+} from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
 import { PacketChart } from "@/components/tools/packet-chart";
 import { Stat } from "@/components/tools/stat";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button, Card, CardTitle, EmptyState, Meter, StatusPill } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/toast";
 import {
@@ -219,6 +229,7 @@ export function PacketLossPage() {
               onClick={() => setChoice("gateway")}
               title={t("tools.loss.target.gateway")}
               hint={gatewayText}
+              icon={<Router className="size-5 shrink-0" />}
             />
             <Choose
               active={choice === "cloudflare"}
@@ -226,6 +237,7 @@ export function PacketLossPage() {
               onClick={() => setChoice("cloudflare")}
               title={t("tools.loss.target.cloudflare")}
               hint={FIXED.cloudflare}
+              icon={<BrandIcon id="cloudflare" name="Cloudflare" />}
             />
             <Choose
               active={choice === "google"}
@@ -233,12 +245,14 @@ export function PacketLossPage() {
               onClick={() => setChoice("google")}
               title={t("tools.loss.target.google")}
               hint={FIXED.google}
+              icon={<BrandIcon id="google" name="Google" />}
             />
             <Choose
               active={choice === "custom"}
               disabled={busy}
               onClick={() => setChoice("custom")}
               title={t("tools.loss.target.custom")}
+              icon={<Pencil className="size-4.5 shrink-0" />}
             />
             {choice === "custom" ? (
               <label className="flex h-auto min-w-64 flex-1 flex-col justify-center rounded-md border border-border bg-background px-3 py-1.5">
@@ -488,12 +502,14 @@ function Choose({
   onClick,
   title,
   hint,
+  icon,
 }: {
   active: boolean;
   disabled?: boolean;
   onClick: () => void;
   title: string;
   hint?: string;
+  icon?: ReactNode;
 }) {
   return (
     <button
@@ -502,14 +518,17 @@ function Choose({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "press flex min-w-28 flex-col items-start rounded-md border px-3 py-2 text-left transition-colors duration-200 disabled:opacity-40",
+        "press flex min-w-28 items-center gap-2.5 rounded-md border px-3 py-2 text-left transition-colors duration-200 disabled:opacity-40",
         active
           ? "border-ring bg-card-hover"
           : "border-border bg-background text-muted-foreground hover:text-foreground",
       )}
     >
-      <span className="font-display text-[13px] font-semibold">{title}</span>
-      {hint ? <span className="num text-[11px] text-muted-foreground">{hint}</span> : null}
+      {icon}
+      <span className="flex flex-col">
+        <span className="font-display text-[13px] font-semibold">{title}</span>
+        {hint ? <span className="num text-[11px] text-muted-foreground">{hint}</span> : null}
+      </span>
     </button>
   );
 }

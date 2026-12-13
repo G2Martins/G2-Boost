@@ -556,6 +556,8 @@ export const TWEAKS: Tweak[] = [
     level: "recommended",
     presets: [],
   },
+  // Round 12: the one-click fix of PC Boost › Navegador.
+  { id: "browser_gpu_on", icon: Globe, category: "performance", admin: true, presets: [] },
 ];
 /** "Remover a IA do Windows": one click on the Debloat page (the profiles page reuses it). */
 export const AI_SET = [

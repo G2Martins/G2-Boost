@@ -6,14 +6,16 @@ import {
   ScanSearch,
   ShieldCheck,
   Square,
+  TriangleAlert,
   Wrench,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ElevateButton, useErrorText } from "@/components/elevate-button";
+import { AdminBadge, ElevateButton, useErrorText } from "@/components/elevate-button";
 import { BootOptionsCard, DriveTools } from "@/components/maintenance/drive-tools";
 import { Inside, QuickFixes, SectionRule } from "@/components/maintenance/quick-fixes";
 import { codeKey, hex, WeeklyReview } from "@/components/maintenance/weekly-review";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
+import { Story } from "@/components/ui/charts";
 import { Badge, Button, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import {
   backend,
@@ -157,6 +159,12 @@ export function MaintenancePage() {
     return null;
   };
 
+  // The last check that reached a verdict tells how Windows is doing.
+  const check =
+    [...history].reverse().find((o) => !["cancelled", "unknown", "failed"].includes(o.verdict)) ??
+    null;
+  const health = !check ? "never" : TONE[check.verdict] === "success" ? "good" : "bad";
+
   const blocked = !inTauri || !elevated || run !== null || volBusy || planBusy;
   const mrtMissing = status !== null && !status.mrt_present;
 
@@ -164,19 +172,39 @@ export function MaintenancePage() {
     <>
       <PageHeader title={t("maintenance.title")} subtitle={t("maintenance.subtitle")} />
       <PageBody>
-        {!elevated ? (
-          <Card className="animate-rise flex flex-wrap items-center gap-4 border-warning/40 py-4">
-            <span className="flex flex-col gap-0.5">
-              <span className="font-display text-[15px] font-semibold tracking-wide">
-                {t("maintenance.admin.title")}
-              </span>
-              <span className="text-xs text-muted-foreground">{t("maintenance.admin.body")}</span>
-            </span>
+        <Card className="animate-rise flex flex-wrap items-center gap-4 py-4">
+          <Story
+            icon={
+              health === "good" ? (
+                <ShieldCheck className="size-4.5" />
+              ) : health === "bad" ? (
+                <TriangleAlert className="size-4.5" />
+              ) : (
+                <Wrench className="size-4.5" />
+              )
+            }
+            tone={health === "good" ? "success" : health === "bad" ? "warning" : "neutral"}
+            note={
+              elevated
+                ? ((check && detail(check)) ?? t("maintenance.story.next"))
+                : t("maintenance.admin.body")
+            }
+          >
+            {check
+              ? t(`maintenance.story.${health}`, {
+                  when: new Date(check.at * 1000).toLocaleDateString(locale, {
+                    day: "numeric",
+                    month: "long",
+                  }),
+                })
+              : t("maintenance.story.never")}
+          </Story>
+          {!elevated ? (
             <span className="ml-auto">
               <ElevateButton route="maintenance" size="md" />
             </span>
-          </Card>
-        ) : null}
+          ) : null}
+        </Card>
 
         <WeeklyReview
           elevated={elevated}
@@ -219,9 +247,7 @@ export function MaintenancePage() {
                       <h3 className="font-display text-[14px] font-semibold tracking-wide">
                         {t(`maintenance.${c.key}.title` as I18nKey)}
                       </h3>
-                      <Badge tone={elevated ? "neutral" : "warning"}>
-                        {t("common.admin_required")}
-                      </Badge>
+                      <AdminBadge />
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                       {t(`maintenance.${c.key}.body` as I18nKey)}

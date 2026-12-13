@@ -1,7 +1,8 @@
 import { ShieldCheck } from "lucide-react";
 import { useCallback, useState } from "react";
-import { Button } from "@/components/ui/primitives";
+import { Badge, Button } from "@/components/ui/primitives";
 import { backend } from "@/lib/backend";
+import { boot } from "@/lib/boot";
 import { useI18n } from "@/lib/i18n";
 
 /** Error codes from the Rust core → i18n. */
@@ -24,6 +25,12 @@ export function useErrorText() {
     },
     [t],
   );
+}
+
+/** "Needs administrator" next to what is locked now; nothing once the app is elevated. */
+export function AdminBadge() {
+  const { t } = useI18n();
+  return boot.elevated ? null : <Badge tone="warning">{t("common.admin_required")}</Badge>;
 }
 
 /** Relaunch the app elevated (UAC) on `route` (and `tab`); this instance exits on success. */

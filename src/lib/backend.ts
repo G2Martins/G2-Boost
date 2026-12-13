@@ -628,9 +628,12 @@ export type DnsAdapter = {
   name: string;
   description: string;
   dns: string[];
+  /** IPv6 servers in use (usually the router's); empty without IPv6. */
+  dns6: string[];
   gateway: string | null;
   static_dns: string[];
   provider: string | null;
+  provider6: string | null;
   link_mbps: number;
   /** The interface Windows routes internet traffic through. */
   primary: boolean;
@@ -648,7 +651,24 @@ export type NetDiagPc = {
   vpns: string[];
   nic_power: NicPower | null;
   nic_backup: boolean;
+  /** Open browsers drawing pages without the graphics card. */
+  browsers_without_gpu: string[];
   elevated: boolean;
+};
+/** What weighs on an installed browser (`processes` 0 = closed). */
+export type Browser = {
+  id: "edge" | "chrome" | "brave" | "opera" | "vivaldi" | "firefox";
+  name: string;
+  path: string | null;
+  processes: number;
+  pages: number;
+  extensions: number;
+  pages_bytes: number;
+  extensions_bytes: number;
+  other_bytes: number;
+  /** The graphics card draws the pages; null = cannot tell right now. */
+  gpu: boolean | null;
+  cache_bytes: number;
 };
 export type DnsRankEntry = {
   id: string;
@@ -1012,6 +1032,8 @@ export const backend = {
     call<{ ip: string; port: number; connections: number }[]>("game_servers", { id }),
   netUsage: () => call<NetUsage>("net_usage"),
   exeIcon: (path: string) => call<string | null>("exe_icon", { path }),
+  browserReport: () => call<Browser[]>("browser_report"),
+  exeName: (path: string) => call<string>("exe_name", { path }),
   netUsageStop: () => call<void>("net_usage_stop"),
   wifiReport: (refresh = false) => call<WifiView>("wifi_report", { refresh }),
   diskHealth: () => call<DiskHealth[]>("disk_health"),

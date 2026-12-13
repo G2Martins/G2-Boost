@@ -17,7 +17,7 @@ function iconFor(
   return hit;
 }
 
-/** A cached icon data URL by key (`null` key = none); `null` while loading or when there is none. */
+/** A cached answer (icon data URL, program name) by key (`null` key = none); `null` while loading or when there is none. */
 export function useIcon(
   key: string | null,
   load: () => Promise<string | null | undefined>,
@@ -90,4 +90,18 @@ export function ExeIcon({
 }) {
   const src = useIcon(path ? `exe:${path.toLowerCase()}` : null, () => backend.exeIcon(path ?? ""));
   return <IconTile src={src} name={name} className={className} fallback={fallback} />;
+}
+
+/**
+ * What a program calls itself ("Microsoft Edge"), or its file name without `.exe`. Anyone can
+ * write any description into a file: keep the file name in sight next to it.
+ */
+export function useExeName(path: string | null | undefined, name: string): string {
+  const own = useIcon(path ? `name:${path.toLowerCase()}` : null, () =>
+    backend.exeName(path ?? ""),
+  );
+  return own ?? name.replace(/\.exe$/i, "");
+}
+export function ExeName({ path, name }: { path: string | null | undefined; name: string }) {
+  return <>{useExeName(path, name)}</>;
 }

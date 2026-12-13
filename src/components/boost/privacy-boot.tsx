@@ -49,7 +49,14 @@ export function PrivacyTab() {
       <CardTitle
         help={t("privacy.help")}
         right={
-          <Button size="sm" variant="ghost" disabled={!inTauri} onClick={load}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!inTauri}
+            onClick={load}
+            aria-label={t("common.refresh")}
+            title={t("common.refresh")}
+          >
             <RefreshCw className="size-4" />
           </Button>
         }

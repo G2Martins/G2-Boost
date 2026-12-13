@@ -1,6 +1,6 @@
 import { History, RotateCcw, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ElevateButton, useErrorText } from "@/components/elevate-button";
+import { AdminBadge, ElevateButton, useErrorText } from "@/components/elevate-button";
 import type { Route } from "@/components/shell/app-shell";
 import { rise } from "@/components/shell/page-header";
 import {
@@ -202,7 +202,7 @@ export function RestoreTab({ elevated }: { elevated: boolean }) {
                     {a.status === "partial" ? (
                       <Badge tone="warning">{t("profiles.restore.partial")}</Badge>
                     ) : null}
-                    {a.admin ? <Badge tone="neutral">{t("common.admin_required")}</Badge> : null}
+                    {a.admin ? <AdminBadge /> : null}
                   </div>
                   {a.detail === "reboot_pending" ? (
                     <p className="mt-1 text-[11px] text-warning">

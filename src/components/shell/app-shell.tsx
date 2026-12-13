@@ -33,6 +33,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ActivityBell, JobPill, useJobs } from "@/components/shell/activity";
+import { Finder } from "@/components/shell/finder";
+import { pageHint } from "@/data/destinations";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -240,6 +242,7 @@ export function AppShell({
                   collapsed={collapsed}
                   icon={item.icon}
                   label={t(item.label)}
+                  hint={t(pageHint(item.route))}
                   badge={badges?.[item.route]}
                   busy={busy.has(item.route)}
                   onClick={() => onNavigate(item.route)}
@@ -278,33 +281,34 @@ export function AppShell({
       <div className="relative flex min-w-0 flex-1 flex-col">
         <header className="flex h-11 shrink-0 items-center gap-4 border-b border-border bg-surface/80 px-5 backdrop-blur">
           {group && current ? (
-            <span className="flex items-center gap-2 text-[12px]">
+            <span className="flex flex-1 items-center gap-2 text-[12px] whitespace-nowrap">
               <span className="text-muted-foreground">{t(group.group)}</span>
               <span className="h-3 w-px bg-border-strong" aria-hidden />
               <span className="font-semibold">{t(current.label)}</span>
             </span>
           ) : null}
-          {elevated === null ? (
-            <span className="ml-auto" />
-          ) : (
-            <span
-              title={elevated ? undefined : t("app.standard.hint")}
-              className={cn(
-                "ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold ring-1 ring-inset",
-                elevated
-                  ? "bg-success/10 text-success ring-success/20"
-                  : "bg-foreground/5 text-muted-foreground ring-foreground/10",
-              )}
-            >
-              {elevated ? (
-                <ShieldCheck className="size-3.5" />
-              ) : (
-                <ShieldHalf className="size-3.5" />
-              )}
-              {elevated ? t("app.elevated") : t("app.standard")}
-            </span>
-          )}
-          <ActivityBell />
+          <Finder />
+          <span className="flex flex-1 items-center justify-end gap-4">
+            {elevated === null ? null : (
+              <span
+                title={elevated ? undefined : t("app.standard.hint")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold ring-1 ring-inset",
+                  elevated
+                    ? "bg-success/10 text-success ring-success/20"
+                    : "bg-foreground/5 text-muted-foreground ring-foreground/10",
+                )}
+              >
+                {elevated ? (
+                  <ShieldCheck className="size-3.5" />
+                ) : (
+                  <ShieldHalf className="size-3.5" />
+                )}
+                {elevated ? t("app.elevated") : t("app.standard")}
+              </span>
+            )}
+            <ActivityBell />
+          </span>
         </header>
         <main className="relative min-h-0 flex-1 overflow-y-auto">{children}</main>
         <JobPill route={route} />
@@ -318,6 +322,7 @@ function NavButton({
   collapsed,
   icon: Icon,
   label,
+  hint,
   badge,
   busy,
   onClick,
@@ -326,6 +331,8 @@ function NavButton({
   collapsed: boolean;
   icon: LucideIcon;
   label: string;
+  /** What the screen is for, in one line (tooltip). */
+  hint: string;
   badge?: number;
   /** A job of this module is running (r11:activity). */
   busy?: boolean;
@@ -367,17 +374,17 @@ function NavButton({
       ) : null}
     </button>
   );
-  if (!collapsed) return button;
   return (
-    <TooltipPrimitive.Root delayDuration={120}>
+    <TooltipPrimitive.Root delayDuration={collapsed ? 120 : 500}>
       <TooltipPrimitive.Trigger asChild>{button}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           side="right"
           sideOffset={10}
-          className="tip z-50 rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-xl"
+          className="tip z-50 rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-foreground shadow-xl"
         >
-          {label}
+          {collapsed ? <span className="block font-semibold">{label}</span> : null}
+          {hint}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>

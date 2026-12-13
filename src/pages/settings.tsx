@@ -8,7 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ElevateButton, useErrorText } from "@/components/elevate-button";
+import { AdminBadge, ElevateButton, useErrorText } from "@/components/elevate-button";
 import { GameExesEditor } from "@/components/game-exes";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
 import {
@@ -384,7 +384,7 @@ export function SettingsPage() {
                     aria-label={t(cleanupName(c.id))}
                   />
                   <span className={cn(!on && "text-muted-foreground")}>{t(cleanupName(c.id))}</span>
-                  {c.admin ? <Badge tone="neutral">{t("common.admin_required")}</Badge> : null}
+                  {c.admin ? <AdminBadge /> : null}
                   {c.risk === "high" ? <Badge tone="danger">{t("cleanup.risk.high")}</Badge> : null}
                 </li>
               );

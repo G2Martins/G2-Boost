@@ -1,6 +1,5 @@
 import {
   Activity,
-  ArrowRight,
   BrushCleaning,
   Check,
   Cpu,
@@ -9,14 +8,15 @@ import {
   MemoryStick,
   Monitor,
   Network,
-  Rocket,
   RotateCcw,
+  Search,
   ShieldCheck,
   Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AdvisorCard } from "@/components/advisor-card";
-import { useErrorText } from "@/components/elevate-button";
+import { AdminBadge, useErrorText } from "@/components/elevate-button";
+import { openFinder } from "@/components/shell/finder";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
 import { Gauge } from "@/components/ui/gauge";
 import { KpiCard } from "@/components/ui/kpi-card";
@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/toast";
 import { CLEANUP_CATALOG, categoryKey, TWEAKS, tweakName } from "@/data/catalogs";
+import { DESTINATIONS, destLabel, pageHint } from "@/data/destinations";
 import {
   type AppInfo,
   backend,
@@ -42,6 +43,7 @@ import {
   type RestoreStatus,
 } from "@/lib/backend";
 import { useI18n } from "@/lib/i18n";
+import { goTo } from "@/lib/jobs";
 import { navigate } from "@/lib/nav";
 import { cn, formatBytes } from "@/lib/utils";
 
@@ -309,42 +311,33 @@ function Overview({ elevated }: { elevated: boolean }) {
             ) : null}
           </div>
         </Card>
-        <Card className="animate-rise relative flex flex-col gap-4 overflow-hidden" style={rise(1)}>
-          <div className="banner pointer-events-none absolute inset-0 opacity-70" aria-hidden />
-          <div className="relative flex items-start gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background">
-              <Rocket className="size-5 text-primary" />
-            </span>
-            <div className="min-w-0">
-              <Badge tone="accent">{t("dash.setup.badge")}</Badge>
-              <h3 className="mt-2 font-display text-[15px] font-semibold tracking-wide">
-                {t("dash.setup.title")}
-              </h3>
-              <p className="mt-1 text-xs text-muted-foreground">{t("dash.setup.body")}</p>
-            </div>
-          </div>
-          <ul className="relative grid gap-1.5 text-xs">
-            {(
-              [
-                "dash.setup.point.apps",
-                "dash.setup.point.debloat",
-                "dash.setup.point.extras",
-              ] as const
-            ).map((k) => (
-              <li key={k} className="flex items-center gap-2">
-                <Check className="size-3.5 text-success" />
-                {t(k)}
+        <Card className="animate-rise flex flex-col" style={rise(1)}>
+          <CardTitle
+            className="mb-3"
+            right={
+              <Button variant="ghost" size="sm" onClick={openFinder}>
+                <Search className="size-3.5" />
+                {t("goals.more")}
+              </Button>
+            }
+          >
+            {t("goals.title")}
+          </CardTitle>
+          <ul className="grid flex-1 auto-rows-fr grid-cols-2 gap-1.5">
+            {DESTINATIONS.filter((d) => d.goal).map((d) => (
+              <li key={d.id} className="flex">
+                <button
+                  type="button"
+                  title={t(pageHint(d.route))}
+                  onClick={() => goTo(d.route, d.tab)}
+                  className="press group flex min-h-11 w-full items-center gap-2.5 rounded-md border border-border bg-background/50 px-3 text-left text-[13px] font-semibold transition-colors duration-200 ease-out-expo hover:border-primary/45 hover:bg-foreground/4"
+                >
+                  <d.icon className="size-4.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+                  {t(destLabel(d.id))}
+                </button>
               </li>
             ))}
           </ul>
-          <Button
-            variant="outline"
-            className="relative mt-auto self-start"
-            onClick={() => navigate("setup")}
-          >
-            {t("dash.setup.go")}
-            <ArrowRight className="size-4" />
-          </Button>
         </Card>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -522,7 +515,7 @@ function Overview({ elevated }: { elevated: boolean }) {
                 <li key={id} className="flex items-center gap-3 py-2.5 text-sm">
                   <span className="font-medium">{t(tweakName(id))}</span>
                   <Badge tone="neutral">{t(categoryKey(categoryOf(id)))}</Badge>
-                  {tw?.admin ? <Badge tone="neutral">{t("common.admin_required")}</Badge> : null}
+                  {tw?.admin ? <AdminBadge /> : null}
                   <Button
                     variant="outline"
                     size="sm"

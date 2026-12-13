@@ -12,7 +12,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useErrorText } from "@/components/elevate-button";
+import { AdminBadge, useErrorText } from "@/components/elevate-button";
 import { rise } from "@/components/shell/page-header";
 import { Badge, Button, Card, HelpHint, Skeleton } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/toast";
@@ -55,14 +55,16 @@ function stepText(s: MaintFixStep, t: T): string {
   return t((s.ok ? base : `${base}.fail`) as I18nKey, p);
 }
 
-/** "Por dentro": the call or command a tool really makes, in one mono line. */
+/** "Por dentro": the call or command a tool really makes, for who wants to know. */
 export function Inside({ text }: { text: string }) {
   const { t } = useI18n();
   return (
-    <p className="rounded-md border border-border bg-background/50 px-2.5 py-1.5 font-mono text-[10.5px] leading-relaxed text-muted-foreground">
-      <span className="font-sans font-semibold text-foreground/70">{t("maint3.inside")}: </span>
-      {text}
-    </p>
+    <details className="text-[11px] text-muted-foreground">
+      <summary className="w-fit cursor-pointer underline decoration-dotted underline-offset-2 hover:text-foreground">
+        {t("maint3.inside")}
+      </summary>
+      <p className="mt-1 font-mono text-[10.5px] leading-relaxed">{text}</p>
+    </details>
   );
 }
 
@@ -179,9 +181,7 @@ export function QuickFixes({
                       <h3 className="font-display text-[14px] font-semibold tracking-wide">
                         {t(`maint3.fix.${id}.title` as I18nKey)}
                       </h3>
-                      <Badge tone={elevated ? "neutral" : "warning"}>
-                        {t("common.admin_required")}
-                      </Badge>
+                      <AdminBadge />
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                       {t(`maint3.fix.${id}.body` as I18nKey)}

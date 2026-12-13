@@ -1,10 +1,10 @@
 import { Keyboard, Mouse, MousePointerClick, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ElevateButton, useErrorText } from "@/components/elevate-button";
+import { AdminBadge, ElevateButton, useErrorText } from "@/components/elevate-button";
 import { Fader } from "@/components/periph/fader";
 import { inputClass } from "@/components/profiles/shared";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
-import { Badge, Button, Card, CardTitle, LoadingScope, Switch } from "@/components/ui/primitives";
+import { Button, Card, CardTitle, LoadingScope, Switch } from "@/components/ui/primitives";
 import {
   backend,
   inTauri,
@@ -313,7 +313,6 @@ function TweakRow({
   onToggle: (on: boolean) => void;
   missingNote?: string;
 }) {
-  const { t } = useI18n();
   const present = !!state && state.status !== "unavailable";
   const locked = !present || (state.admin && !elevated);
   return (
@@ -321,7 +320,7 @@ function TweakRow({
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
           {title}
-          {state?.admin ? <Badge tone="neutral">{t("common.admin_required")}</Badge> : null}
+          {state?.admin ? <AdminBadge /> : null}
         </p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{desc}</p>
         {loaded && !state && missingNote ? (

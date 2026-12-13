@@ -1,6 +1,6 @@
 import { Sparkle } from "lucide-react";
 import { type CSSProperties, useEffect } from "react";
-import { Card } from "@/components/ui/primitives";
+import { Button, Card } from "@/components/ui/primitives";
 import type { FindingSeverity } from "@/lib/backend";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { useLuli, withPageData } from "@/lib/luli";
@@ -67,15 +67,14 @@ export function LuliCard({
   const hits = (luli.report?.findings ?? []).filter((f) => findings.includes(f.id)).slice(0, 3);
   return (
     <Card
-      className="animate-rise flex flex-col gap-3 py-4 lg:flex-row lg:items-center"
+      className="animate-rise flex flex-col gap-2.5 py-2.5 lg:flex-row lg:items-center"
       style={style}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <LuliMark />
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <LuliMark className="size-7" />
         <div className="min-w-0">
-          <p className="font-display text-sm font-semibold tracking-wide">{t("luli.name")}</p>
           {hits.length > 0 ? (
-            <ul className="mt-1 space-y-1">
+            <ul className="space-y-1">
               {hits.map((f) => (
                 <li
                   key={`${f.id}-${JSON.stringify(f.params)}`}
@@ -92,16 +91,21 @@ export function LuliCard({
               ))}
             </ul>
           ) : (
-            <p className="mt-0.5 text-xs text-muted-foreground">{t("luli.card.idle")}</p>
+            <p className="text-[13px] font-semibold">{t("luli.card.idle")}</p>
           )}
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5 lg:max-w-[55%] lg:justify-end">
+        {luli.keys[luli.provider] === false ? (
+          <Button size="sm" variant="outline" onClick={() => navigate("connections")}>
+            {t("luli.card.connect")}
+          </Button>
+        ) : null}
         {asks.map((a) => (
           <button
             key={a.label}
             type="button"
-            disabled={luli.busy}
+            disabled={luli.busy || luli.keys[luli.provider] === false}
             onClick={() => ask(a)}
             className="press rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:opacity-40"
           >

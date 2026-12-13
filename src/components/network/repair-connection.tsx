@@ -1,6 +1,6 @@
 import { CircleCheck, Eraser, ExternalLink, Loader2, RefreshCw, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ElevateButton, useErrorText } from "@/components/elevate-button";
+import { AdminBadge, ElevateButton, useErrorText } from "@/components/elevate-button";
 import { rise } from "@/components/shell/page-header";
 import { Badge, Button, Card, CardTitle } from "@/components/ui/primitives";
 import { backend, type DhcpAdapter, inTauri } from "@/lib/backend";
@@ -107,7 +107,7 @@ export function RepairConnectionCard({ index }: { index: number }) {
           <p className="flex items-center gap-2 text-sm font-semibold">
             <RefreshCw className="size-4 text-muted-foreground" />
             {t("maint2.net.renew.title")}
-            <Badge tone={elevated ? "neutral" : "warning"}>{t("common.admin_required")}</Badge>
+            <AdminBadge />
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {t("maint2.net.renew.body")}

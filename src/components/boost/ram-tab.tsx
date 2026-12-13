@@ -4,7 +4,7 @@ import { ElevateButton, useErrorText } from "@/components/elevate-button";
 import { GameExesEditor } from "@/components/game-exes";
 import { rise } from "@/components/shell/page-header";
 import { CountUp } from "@/components/ui/count-up";
-import { ExeIcon } from "@/components/ui/exe-icon";
+import { ExeIcon, ExeName } from "@/components/ui/exe-icon";
 import {
   Badge,
   Button,
@@ -379,17 +379,18 @@ export function RamApps({
   onEnded,
 }: {
   apps: AppMem[] | null;
-  startup: StartupItem[] | null;
+  /** With it, each row says and turns off "starts with Windows". */
+  startup?: StartupItem[] | null;
   elevated: boolean;
   limit?: number;
-  onStartupOff: (it: StartupItem) => void;
+  onStartupOff?: (it: StartupItem) => void;
   onOpenProcs?: (name: string) => void;
   onEnded: () => void;
 }) {
   const { t, locale } = useI18n();
   const [confirm, setConfirm] = useState<AppMem | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const byExe = useMemo(() => startupByExe(startup), [startup]);
+  const byExe = useMemo(() => startupByExe(startup ?? null), [startup]);
   const rows = (apps ?? []).slice(0, limit);
   const max = Math.max(1, ...rows.map((a) => a.private_bytes));
 
@@ -434,7 +435,7 @@ export function RamApps({
               <div className="min-w-40 flex-1">
                 <p className="flex flex-wrap items-center gap-1.5">
                   <span className="truncate text-sm font-semibold" title={a.path}>
-                    {a.name}
+                    <ExeName path={a.path} name={a.name} />
                   </span>
                   {a.count > 1 ? (
                     <span className="num text-[11px] text-muted-foreground">×{a.count}</span>
@@ -452,13 +453,11 @@ export function RamApps({
                   />
                 </span>
               </div>
-              <span className="w-28 text-right">
-                <span className="num block text-sm font-semibold">
-                  {formatBytes(a.private_bytes, locale)}
-                </span>
-                <span className="num block text-[10px] text-muted-foreground">
-                  {t("ram.apps.ws", { size: formatBytes(a.ws_bytes, locale) })}
-                </span>
+              <span
+                className="num w-20 text-right text-sm font-semibold"
+                title={t("ram.apps.ws", { size: formatBytes(a.ws_bytes, locale) })}
+              >
+                {formatBytes(a.private_bytes, locale)}
               </span>
               <span className="flex items-center gap-1">
                 {starts && item ? (
@@ -467,7 +466,7 @@ export function RamApps({
                     variant="outline"
                     disabled={!!lockedStartup}
                     title={item.needs_admin && !elevated ? t("ram.apps.startup_admin") : undefined}
-                    onClick={() => onStartupOff(item)}
+                    onClick={() => onStartupOff?.(item)}
                   >
                     <PowerOff className="size-3.5" />
                     {t("ram.apps.startup_off")}

@@ -17,6 +17,7 @@ import { ElevateButton, useErrorText } from "@/components/elevate-button";
 import { AnticheatPanel } from "@/components/games/anticheat-panel";
 import { LuliCard } from "@/components/luli-card";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
+import { MakerIcon } from "@/components/ui/brand-icon";
 import {
   Badge,
   Button,
@@ -138,7 +139,8 @@ export function MyPc({ elevated }: { elevated: boolean }) {
           <CardTitle>
             <Cpu className="size-4" />
             {t("mypc.cpu")}
-            <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
+            <span className="ml-2 flex items-center gap-2 font-sans text-xs font-normal text-muted-foreground">
+              <MakerIcon text={profile?.cpu} className="size-5" />
               {profile?.cpu ?? "—"}
             </span>
           </CardTitle>
@@ -283,6 +285,7 @@ export function MyPc({ elevated }: { elevated: boolean }) {
             {(profile?.gpus ?? []).map((g) => (
               <div key={g.name} className="py-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <MakerIcon text={g.name} className="size-5" />
                   <span className="font-semibold">{g.name}</span>
                   <Badge tone="neutral">{formatBytes(g.vram_bytes, locale, 0)}</Badge>
                   {g.pcie ? <Badge tone="neutral">{g.pcie}</Badge> : null}

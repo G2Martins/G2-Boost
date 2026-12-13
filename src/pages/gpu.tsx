@@ -2,6 +2,7 @@ import { Cpu, FlaskConical, ListChecks, Loader2, MonitorCog, RefreshCw, Undo2 } 
 import { useCallback, useEffect, useState } from "react";
 import { useErrorText } from "@/components/elevate-button";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
+import { MakerIcon } from "@/components/ui/brand-icon";
 import { LiveLine } from "@/components/ui/live-line";
 import {
   Badge,
@@ -135,8 +136,9 @@ function Hero({ gpu, driver }: { gpu: Gpu; driver: GpuOverview["nvidia"] }) {
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           {t("gpu.hero.eyebrow")}
         </p>
-        <h2 className="mt-1 truncate font-display text-[22px] font-semibold tracking-wide">
-          {gpu.name}
+        <h2 className="mt-1 flex items-center gap-3 font-display text-[22px] font-semibold tracking-wide">
+          <MakerIcon text={gpu.name} className="size-8" />
+          <span className="truncate">{gpu.name}</span>
         </h2>
         <div className="rule-accent mt-2 w-48" aria-hidden />
         <p className="num mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, CardTitle } from "@/components/ui/primitives";
 import { backend, type GameEntry, inTauri } from "@/lib/backend";
+import { dnsVerdict } from "@/lib/dns";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/nav";
 import { analyzeRoute, type RouteAnalysis, type Zone } from "@/lib/route";
@@ -136,11 +137,14 @@ export function RoutePanel({ game, autorun }: { game: GameEntry; autorun?: boole
   const reoptimize = async () => {
     setChecking(true);
     const out: Check[] = [];
-    const [dns, wifi] = await Promise.all([backend.dnsRank(4), backend.wifiReport(false)]);
-    const fastest = (dns ?? [])
-      .filter((d) => d.median_ms !== null)
-      .sort((a, b) => (a.median_ms ?? 0) - (b.median_ms ?? 0))[0];
-    if (fastest)
+    const [dns, adapters, wifi] = await Promise.all([
+      backend.dnsRank(4),
+      backend.dnsAdapters(),
+      backend.wifiReport(false),
+    ]);
+    const { fastest, worthIt } = dnsVerdict(dns ?? [], adapters?.[0]?.provider);
+    if (fastest && !worthIt) out.push({ key: "route.check.dns_ok", ok: true });
+    else if (fastest)
       out.push({
         key: "route.check.dns",
         vars: { name: fastest.name, ms: Math.round(fastest.median_ms ?? 0) },

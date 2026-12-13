@@ -10,7 +10,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { ElevateButton, useErrorText } from "@/components/elevate-button";
+import { AdminBadge, ElevateButton, useErrorText } from "@/components/elevate-button";
 import { rise } from "@/components/shell/page-header";
 import { Badge, Button, Card, CardTitle, Modal, Skeleton } from "@/components/ui/primitives";
 import {
@@ -182,7 +182,7 @@ export function DriveTools({
               <h3 className="font-display text-[14px] font-semibold tracking-wide">
                 {t(`maint2.${family}.title` as I18nKey)}
               </h3>
-              <Badge tone={elevated ? "neutral" : "warning"}>{t("common.admin_required")}</Badge>
+              <AdminBadge />
             </div>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               {t(`maint2.${family}.body` as I18nKey)}
@@ -487,9 +487,7 @@ export function BootOptionsCard({ elevated, index }: { elevated: boolean; index:
       >
         <LifeBuoy className="size-4" />
         {t("maint2.boot.title")}
-        <Badge tone={elevated ? "neutral" : "warning"} className="ml-1">
-          {t("common.admin_required")}
-        </Badge>
+        <AdminBadge />
       </CardTitle>
       <p className="text-xs leading-relaxed text-muted-foreground">{t("maint2.boot.body")}</p>
       <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">

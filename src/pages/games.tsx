@@ -6,6 +6,7 @@ import { GameTweaksDialog, optionsOf } from "@/components/games/game-tweaks";
 import { GamePoster } from "@/components/games/poster";
 import { RoutePanel } from "@/components/games/route-panel";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
+import { BrandIcon, hasBrand } from "@/components/ui/brand-icon";
 import { reducedMotion } from "@/components/ui/count-up";
 import {
   Badge,
@@ -371,6 +372,7 @@ export function GamesPage() {
                       aria-pressed={active === l}
                       onClick={() => setFilter(l)}
                     >
+                      {hasBrand(l) ? <BrandIcon id={l} name={l} className="size-4" /> : null}
                       {t(`games.launcher.${l}` as I18nKey)}
                       <span className="num text-[10px] text-muted-foreground">{n}</span>
                     </button>

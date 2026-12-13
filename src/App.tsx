@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { ActivityEffects } from "@/components/shell/activity";
 import { AdminGate } from "@/components/shell/admin-gate";
 import { AppShell, type Route } from "@/components/shell/app-shell";
+import { PageBoundary } from "@/components/shell/page-boundary";
 import { Button, TooltipProvider } from "@/components/ui/primitives";
 import { Toaster, toast } from "@/components/ui/toast";
 import { backend, inTauri } from "@/lib/backend";
@@ -85,6 +86,7 @@ function RemovedBanner({
 
 export default function App() {
   const [route, setRoute] = useState<Route>("dashboard");
+  const [visit, setVisit] = useState(0);
   const [version, setVersion] = useState("0.1.0");
   const [elevated, setElevated] = useState<boolean | null>(null);
   const [ready, setReady] = useState(false);
@@ -122,6 +124,7 @@ export default function App() {
       if (i) {
         setVersion(i.version);
         setElevated(i.elevated);
+        boot.elevated = i.elevated;
         if (i.start_tab) boot.startTab = i.start_tab;
         boot.autorun = i.autorun;
         if (i.scan_path) boot.scanPath = i.scan_path;
@@ -135,7 +138,12 @@ export default function App() {
       }
       setReady(true);
     });
-    return onNavigate(setRoute);
+    return onNavigate((r) => {
+      setRoute(r);
+      // A tab was asked for: open the page again even when it is the current one (pages read the
+      // tab on mount).
+      if (boot.startTab) setVisit((v) => v + 1);
+    });
   }, []);
   useEffect(() => {
     if (!inTauri) return;
@@ -199,10 +207,12 @@ export default function App() {
               ) : null}
               {ready ? (
                 // Only the content area enters (200 ms, 4 px); the shell stays still.
-                <div key={route} className="route-enter min-h-full">
-                  <Suspense>
-                    <Page />
-                  </Suspense>
+                <div key={`${route}:${visit}`} className="route-enter min-h-full">
+                  <PageBoundary>
+                    <Suspense>
+                      <Page />
+                    </Suspense>
+                  </PageBoundary>
                 </div>
               ) : null}
             </AppShell>

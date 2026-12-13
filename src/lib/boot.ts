@@ -1,5 +1,11 @@
-/** Dev aid filled from `app_info` at boot: `G2BOOST_START_ROUTE` / `G2BOOST_START_TAB` env vars. */
-export const boot: { startTab?: string; autorun?: boolean; scanPath?: string } = {};
+/** Filled from `app_info` at boot, before any page mounts. */
+export const boot: {
+  startTab?: string;
+  autorun?: boolean;
+  scanPath?: string;
+  /** This process runs as administrator (fixed for its whole life). */
+  elevated?: boolean;
+} = {};
 
 /**
  * The tab a page was asked to open on (`goTo`, a banner, the boot env var), read once: the next

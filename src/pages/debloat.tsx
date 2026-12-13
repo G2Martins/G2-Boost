@@ -19,7 +19,7 @@ import {
   useTweakErrorText,
   useTweakStates,
 } from "@/components/boost/tweak-kit";
-import { ElevateButton } from "@/components/elevate-button";
+import { AdminBadge, ElevateButton } from "@/components/elevate-button";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
 import {
   Badge,
@@ -450,9 +450,7 @@ function LevelGroup({
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[13px] font-semibold">{t(tweakName(tw.id))}</span>
-                      {tw.admin && !elevated ? (
-                        <Badge tone="neutral">{t("common.admin_required")}</Badge>
-                      ) : null}
+                      {tw.admin && !elevated ? <AdminBadge /> : null}
                       <RestartBadge restart={tw.restart} />
                     </p>
                     <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-muted-foreground">

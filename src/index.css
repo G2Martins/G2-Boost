@@ -450,6 +450,64 @@
     box-shadow: 0 0 8px hsl(var(--tone));
   }
 
+  /* Charts (components/ui/charts.tsx): square at the baseline, 4 px at the data end. One bar
+     carries the story (tone); the rest stay in the de-emphasis neutral. */
+  .bars {
+    display: grid;
+    grid-template-columns: minmax(8rem, min(17rem, 42%)) minmax(6rem, 1fr) auto;
+    column-gap: 1rem;
+  }
+  .bars > li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-block: 0.375rem;
+  }
+  .bars > li + li {
+    border-top: 1px solid hsl(var(--border) / 0.6);
+  }
+  .bar {
+    flex: none;
+    width: calc((100% - 5.5rem) * var(--v, 0));
+    min-width: 3px;
+    height: 12px;
+    border-radius: 0 4px 4px 0;
+    background: hsl(var(--tone) / 0.9);
+    transform-origin: left;
+    transition: width var(--motion-base) var(--ease-out-expo);
+  }
+  .bar.tone-neutral,
+  .col.tone-neutral {
+    background: hsl(var(--foreground) / 0.24);
+  }
+  .columns-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 104px;
+    border-bottom: 1px solid hsl(var(--border-strong));
+  }
+  .columns-chart > .slot {
+    display: flex;
+    flex: 1 1 0;
+    height: 100%;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .columns-chart > .slot:hover {
+    background: hsl(var(--foreground) / 0.04);
+  }
+  .col {
+    width: min(100% - 4px, 24px);
+    height: calc(var(--v, 0) * 100%);
+    min-height: 3px;
+    border-radius: 4px 4px 0 0;
+    background: hsl(var(--tone) / 0.9);
+    transform-origin: bottom;
+  }
+
   /* Instrument framing: four corner ticks (background layers, no pseudo-elements). */
   .frame-ticks {
     --tick: hsl(var(--foreground) / 0.28);
@@ -697,6 +755,12 @@
   .meter > span {
     animation: grow-x 700ms var(--ease-out-expo) backwards;
   }
+  .bar {
+    animation: grow-x 600ms var(--ease-out-expo) backwards;
+  }
+  .col {
+    animation: grow-y 600ms var(--ease-out-expo) backwards;
+  }
   .title-rise {
     animation: mask-rise var(--motion-slow) var(--ease-out-expo);
   }
@@ -747,6 +811,11 @@
 @keyframes grow-x {
   from {
     scale: 0 1;
+  }
+}
+@keyframes grow-y {
+  from {
+    scale: 1 0;
   }
 }
 @keyframes mask-rise {

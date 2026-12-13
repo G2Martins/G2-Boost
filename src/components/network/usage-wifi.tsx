@@ -1,9 +1,10 @@
-import { Activity, RefreshCw, ShieldAlert, Wifi, WifiOff } from "lucide-react";
+import { Activity, ChevronRight, RefreshCw, ShieldAlert, Wifi, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ElevateButton } from "@/components/elevate-button";
-import { ExeIcon } from "@/components/ui/exe-icon";
+import { BarList, Story } from "@/components/ui/charts";
+import { ExeIcon, ExeName, useExeName } from "@/components/ui/exe-icon";
 import { Badge, Button, Card, CardTitle, EmptyState, Skeleton } from "@/components/ui/primitives";
-import { backend, inTauri, type NetUsage, type WifiView } from "@/lib/backend";
+import { backend, inTauri, type NetUsage, type ProcNet, type WifiView } from "@/lib/backend";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { cn, formatBytes } from "@/lib/utils";
 
@@ -45,94 +46,136 @@ export function NetUsageTab() {
         p.established + p.listening_ports.length + p.udp_endpoints > 0 || (p.down_bps ?? 0) > 0,
     )
     .sort((a, b) =>
-      rates ? (b.down_bps ?? 0) + (b.up_bps ?? 0) - ((a.down_bps ?? 0) + (a.up_bps ?? 0)) : 0,
+      rates
+        ? (b.down_bps ?? 0) + (b.up_bps ?? 0) - ((a.down_bps ?? 0) + (a.up_bps ?? 0))
+        : b.established - a.established,
     );
   const rate = (v: number | null) => (v ? `${formatBytes(v, locale, 1)}/s` : "—");
+  const bps = (p: ProcNet) => (p.down_bps ?? 0) + (p.up_bps ?? 0);
+  const hidden = (p: ProcNet) => /^pid \d+$/.test(p.process);
+  const nameOf = (p: ProcNet) =>
+    hidden(p) ? (
+      t("net.usage.protected", { pid: p.process.slice(4) })
+    ) : (
+      <ExeName path={p.exe_path} name={p.process} />
+    );
+  const top = rows[0];
+  const topName = useExeName(top?.exe_path, top?.process ?? "");
+  const total = rows.reduce((sum, p) => sum + bps(p), 0);
+  // Under ~50 KB/s in total nobody is using the line: say so instead of naming a culprit.
+  const quiet = rates && total < 50_000;
   return (
     <Card className="animate-rise">
-      <CardTitle
-        help={t("net.usage.help")}
-        right={
-          <Button size="sm" variant="ghost" disabled={busy || !inTauri} onClick={load}>
-            <RefreshCw className={cn("size-4", busy && "animate-spin")} />
-          </Button>
-        }
-      >
-        <Activity className="size-4" />
-        {t("net.usage.title")}
-        {data ? (
-          <span className="num text-[11px] font-normal text-muted-foreground">
-            {t("net.usage.totals", { tcp: data.tcp, udp: data.udp })}
-          </span>
-        ) : null}
-      </CardTitle>
+      <div className="mb-4 flex items-center gap-3">
+        {data === null ? (
+          <Skeleton className="h-9 w-80" />
+        ) : !top ? null : (
+          <Story
+            icon={<Activity className="size-4.5" />}
+            tone={quiet ? "success" : "accent"}
+            note={t("net.usage.help")}
+          >
+            {quiet
+              ? t("net.usage.story.quiet")
+              : rates
+                ? t("net.usage.story.rate", {
+                    app: topName,
+                    pct: Math.round((100 * bps(top)) / total),
+                    rate: rate(total),
+                  })
+                : t("net.usage.story.conns", { app: topName })}
+          </Story>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto"
+          disabled={busy || !inTauri}
+          onClick={load}
+          aria-label={t("common.refresh")}
+          title={t("common.refresh")}
+        >
+          <RefreshCw className={cn("size-4", busy && "animate-spin")} />
+        </Button>
+      </div>
       {data === null ? (
         [0, 1, 2].map((k) => <Skeleton key={k} className="my-2 h-9 w-full" />)
       ) : rows.length === 0 ? (
         <EmptyState icon={<Activity className="size-5" />} title={t("net.usage.empty")} body="" />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="text-muted-foreground">
-              <tr className="border-b border-border">
-                <th className="py-2 text-left font-medium">{t("net.usage.col.app")}</th>
-                {rates ? (
-                  <>
-                    <th className="py-2 text-right font-medium">{t("net.usage.col.down")}</th>
-                    <th className="py-2 text-right font-medium">{t("net.usage.col.up")}</th>
-                  </>
-                ) : null}
-                <th className="py-2 text-right font-medium">{t("net.usage.col.active")}</th>
-                <th className="py-2 text-right font-medium">{t("net.usage.col.internet")}</th>
-                <th className="py-2 text-right font-medium">{t("net.usage.col.listening")}</th>
-                <th className="py-2 text-right font-medium">{t("net.usage.col.udp")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, 60).map((p) => (
-                <tr
-                  key={p.exe_path || p.process}
-                  className="border-b border-border/60 last:border-0"
-                >
-                  <td className="max-w-80 py-1.5">
-                    <span className="flex items-center gap-2">
-                      <ExeIcon path={p.exe_path} name={p.process} />
-                      <span
-                        className="block truncate font-semibold"
-                        title={p.exe_path || p.process}
+        <>
+          <BarList
+            rows={rows.slice(0, 8).map((p) => ({
+              id: p.exe_path || p.process,
+              icon: <ExeIcon path={p.exe_path} name={p.process} />,
+              name: nameOf(p),
+              title: p.exe_path || p.process,
+              sub: rates
+                ? `↓ ${rate(p.down_bps)}  ↑ ${rate(p.up_bps)}`
+                : hidden(p)
+                  ? null
+                  : p.process,
+              value: rates ? bps(p) : p.established,
+              text: rates
+                ? rate(bps(p))
+                : t(p.established === 1 ? "net.usage.conns.one" : "net.usage.conns", {
+                    n: p.established,
+                  }),
+              focus: p === top && !quiet,
+            }))}
+          />
+          <details className="group mt-3 border-t border-border pt-3">
+            <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
+              <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+              {t("net.usage.details")}
+              <span className="num font-normal text-muted-foreground">
+                {t("net.usage.totals", { tcp: data.tcp, udp: data.udp })}
+              </span>
+            </summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="text-muted-foreground">
+                  <tr className="border-b border-border">
+                    <th className="py-2 text-left font-medium">{t("net.usage.col.app")}</th>
+                    <th className="py-2 text-right font-medium">{t("net.usage.col.active")}</th>
+                    <th className="py-2 text-right font-medium">{t("net.usage.col.internet")}</th>
+                    <th className="py-2 text-right font-medium">{t("net.usage.col.listening")}</th>
+                    <th className="py-2 text-right font-medium">{t("net.usage.col.udp")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice(0, 60).map((p) => (
+                    <tr
+                      key={p.exe_path || p.process}
+                      className="border-b border-border/60 last:border-0"
+                    >
+                      <td className="max-w-80 truncate py-1.5" title={p.exe_path || p.process}>
+                        {p.process}
+                      </td>
+                      <td className="num py-1.5 text-right">{p.established || "—"}</td>
+                      <td className="num py-1.5 text-right">{p.public_remotes || "—"}</td>
+                      <td
+                        className="num py-1.5 text-right"
+                        title={p.listening_ports.join(", ") || undefined}
                       >
-                        {/^pid \d+$/.test(p.process)
-                          ? t("net.usage.protected", { pid: p.process.slice(4) })
-                          : p.process}
-                      </span>
-                    </span>
-                  </td>
-                  {rates ? (
-                    <>
-                      <td className="num py-1.5 text-right font-semibold">{rate(p.down_bps)}</td>
-                      <td className="num py-1.5 text-right">{rate(p.up_bps)}</td>
-                    </>
-                  ) : null}
-                  <td className="num py-1.5 text-right">{p.established || "—"}</td>
-                  <td className="num py-1.5 text-right">{p.public_remotes || "—"}</td>
-                  <td className="num py-1.5 text-right">
-                    {p.listening_ports.length ? (
-                      <span title={p.listening_ports.join(", ")}>
-                        {p.listening_ports.slice(0, 4).join(", ")}
-                        {p.listening_ports.length > 4 ? ` +${p.listening_ports.length - 4}` : ""}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="num py-1.5 text-right">{p.udp_endpoints || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                        {p.listening_ports.length
+                          ? `${p.listening_ports.slice(0, 4).join(", ")}${
+                              p.listening_ports.length > 4
+                                ? ` +${p.listening_ports.length - 4}`
+                                : ""
+                            }`
+                          : "—"}
+                      </td>
+                      <td className="num py-1.5 text-right">{p.udp_endpoints || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </>
       )}
-      {rates ? null : (
+      {rates || !data ? null : (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
           {t("net.usage.note")}
           <ElevateButton route="network" tab="usage" />

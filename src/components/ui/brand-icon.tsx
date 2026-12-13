@@ -18,6 +18,8 @@ const ALIAS: Record<string, string> = {
   claude_code: "claude",
 };
 
+export const hasBrand = (id: string) => URLS.has(ALIAS[id] ?? id);
+
 /** A company's logo by id; its initial on a tile when we have no logo. Decorative: pair it with the name. */
 export function BrandIcon({
   id,
@@ -35,4 +37,16 @@ export function BrandIcon({
       className={className ?? "size-5"}
     />
   );
+}
+
+const MAKERS: [RegExp, string][] = [
+  [/nvidia|geforce|quadro/i, "nvidia"],
+  [/\bamd\b|authenticamd|radeon|ryzen/i, "amd"],
+  [/intel/i, "intel"],
+];
+
+/** The chip maker's logo read from a hardware name ("NVIDIA GeForce RTX 3050"); nothing when unknown. */
+export function MakerIcon({ text, className }: { text?: string | null; className?: string }) {
+  const id = MAKERS.find(([re]) => re.test(text ?? ""))?.[1];
+  return id ? <BrandIcon id={id} name={id} className={className} /> : null;
 }

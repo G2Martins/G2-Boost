@@ -21,7 +21,9 @@ import {
   type NetUsage,
   type WifiView,
 } from "@/lib/backend";
+import { dnsVerdict } from "@/lib/dns";
 import { type I18nKey, useI18n } from "@/lib/i18n";
+import { goTo } from "@/lib/jobs";
 import { usePageData } from "@/lib/luli";
 import { type Progress, runSpeedTest, type SpeedResult } from "@/lib/speedtest";
 import { cn, formatBytes, formatMbps, formatMs } from "@/lib/utils";
@@ -186,8 +188,7 @@ export function DiagnosisTab() {
 
   /* ---------- derived ---------- */
   const adapter = pc?.adapter ?? null;
-  const fastest = rank.find((r) => r.median_ms !== null) ?? null;
-  const currentDns = rank.find((r) => r.id === adapter?.provider) ?? null;
+  const { mine: currentDns, fastest, worthIt: betterDns } = dnsVerdict(rank, adapter?.provider);
   const heavyApps = (usage?.processes ?? []).filter(
     (p) => (p.down_bps ?? 0) >= HEAVY_BPS || (p.up_bps ?? 0) >= HEAVY_BPS,
   );
@@ -215,17 +216,18 @@ export function DiagnosisTab() {
         title: t(`netdiag.fix.${key}.title` as I18nKey, p),
         body: t(`netdiag.fix.${key}.body` as I18nKey, p),
       });
+    if (pc && pc.browsers_without_gpu.length > 0)
+      add("browser", "pc", false, "browser", { names: pc.browsers_without_gpu.join(", ") });
     const np = pc?.nic_power;
     if (np && np.on.length > 0)
       add("nic_power", "pc", true, "nic_power", { adapter: np.name, modes: np.on.join(", ") });
-    if (adapter && fastest?.median_ms != null && fastest.id !== adapter.provider) {
+    if (adapter && betterDns && fastest?.median_ms != null) {
       const cur = currentDns?.median_ms;
-      if (cur == null || cur - fastest.median_ms >= 5)
-        add("dns", "pc", true, "dns", {
-          name: fastest.name,
-          fast: Math.round(fastest.median_ms),
-          current: cur == null ? t("netdiag.fix.dns.current_auto") : `${Math.round(cur)} ms`,
-        });
+      add("dns", "pc", true, "dns", {
+        name: fastest.name,
+        fast: Math.round(fastest.median_ms),
+        current: cur == null ? t("netdiag.fix.dns.current_auto") : `${Math.round(cur)} ms`,
+      });
     }
     if (pc && pc.vpns.length > 0) add("vpn", "pc", false, "vpn", { names: pc.vpns.join(", ") });
     if (heavyApps.length > 0)
@@ -631,9 +633,19 @@ export function DiagnosisTab() {
                             <p className="text-sm font-medium">{f.title}</p>
                             <p className="text-xs text-muted-foreground">{f.body}</p>
                           </div>
-                          <Badge tone={f.auto ? "accent" : "neutral"}>
-                            {t(f.auto ? "netdiag.fix.auto" : "netdiag.fix.manual")}
-                          </Badge>
+                          {f.id === "browser" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => goTo("boost", "browser")}
+                            >
+                              {t("netdiag.fix.browser.go")}
+                            </Button>
+                          ) : (
+                            <Badge tone={f.auto ? "accent" : "neutral"}>
+                              {t(f.auto ? "netdiag.fix.auto" : "netdiag.fix.manual")}
+                            </Badge>
+                          )}
                         </li>
                       ))}
                     </ul>

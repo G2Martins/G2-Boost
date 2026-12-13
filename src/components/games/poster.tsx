@@ -1,5 +1,6 @@
 import { Loader2, Play, Route as RouteIcon, SlidersHorizontal, Zap } from "lucide-react";
 import { type CSSProperties, useState } from "react";
+import { BrandIcon, hasBrand } from "@/components/ui/brand-icon";
 import { Badge, Button } from "@/components/ui/primitives";
 import { type GameEntry, inTauri } from "@/lib/backend";
 import { type I18nKey, useI18n } from "@/lib/i18n";
@@ -112,8 +113,11 @@ export function GamePoster({
       />
 
       <div className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1">
-        <Badge tone="neutral" className={cn(ON_ART, "block max-w-[62%] truncate")}>
-          {t(`games.launcher.${game.launcher}` as I18nKey)}
+        <Badge tone="neutral" className={cn(ON_ART, "max-w-[62%] gap-1.5")}>
+          {hasBrand(game.launcher) ? (
+            <BrandIcon id={game.launcher} name={game.launcher} className="size-3.5" />
+          ) : null}
+          <span className="truncate">{t(`games.launcher.${game.launcher}` as I18nKey)}</span>
         </Badge>
         <span className="flex flex-col items-end gap-1">
           {game.running ? (

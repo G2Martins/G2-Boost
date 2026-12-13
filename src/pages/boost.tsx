@@ -1,5 +1,7 @@
-import { Lock, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Lock, RefreshCw, Rocket, Search, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrowserTab } from "@/components/boost/browser-tab";
+import { DnsTab } from "@/components/boost/dns-tab";
 import { PowerTab } from "@/components/boost/power-tab";
 import { BootCard, PrivacyTab } from "@/components/boost/privacy-boot";
 import { ProcsTab } from "@/components/boost/procs-tab";
@@ -13,11 +15,12 @@ import {
   useTweakErrorText,
   useTweakStates,
 } from "@/components/boost/tweak-kit";
-import { ElevateButton, useErrorText } from "@/components/elevate-button";
+import { AdminBadge, ElevateButton, useErrorText } from "@/components/elevate-button";
 import { HvciOffWarning } from "@/components/games/anticheat-panel";
 import { LuliCard } from "@/components/luli-card";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
-import { ExeIcon } from "@/components/ui/exe-icon";
+import { BarList, Story } from "@/components/ui/charts";
+import { ExeIcon, ExeName } from "@/components/ui/exe-icon";
 import {
   Badge,
   Button,
@@ -51,8 +54,6 @@ import {
 import {
   type AppMem,
   backend,
-  type DnsAdapter,
-  type DnsRankEntry,
   type FxLevel,
   inTauri,
   type Recommendation,
@@ -67,7 +68,7 @@ import { cn, formatBytes } from "@/lib/utils";
 /** Case- and accent-insensitive search text. */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-const TABS = ["ram", "dns", "startup", "privacy", "power", "procs"];
+const TABS = ["browser", "ram", "dns", "startup", "privacy", "power", "procs"];
 
 export function BoostPage() {
   const { t } = useI18n();
@@ -100,6 +101,11 @@ export function BoostPage() {
             asks={[{ label: "luli.ask.boost.worth" }, { label: "luli.ask.boost.hurt" }]}
           />
           <TweaksTab elevated={elevated} />
+        </PageBody>
+      </TabsContent>
+      <TabsContent value="browser">
+        <PageBody className="px-0 pb-0">
+          <BrowserTab elevated={elevated} />
         </PageBody>
       </TabsContent>
       <TabsContent value="ram">
@@ -156,6 +162,7 @@ function PageHeaderWithTabs({
         <Tabs value={tab} onValueChange={onTab}>
           <TabsList>
             <TabsTrigger value="tweaks">{t("boost.tab.tweaks")}</TabsTrigger>
+            <TabsTrigger value="browser">{t("boost.tab.browser")}</TabsTrigger>
             <TabsTrigger value="ram">{t("boost.tab.ram")}</TabsTrigger>
             <TabsTrigger value="dns">{t("boost.tab.dns")}</TabsTrigger>
             <TabsTrigger value="startup">{t("boost.tab.startup")}</TabsTrigger>
@@ -622,7 +629,7 @@ function TweakCard({
             {t(reasonKey(rec.reason))}
           </Badge>
         ) : null}
-        {tw.admin ? <Badge tone="neutral">{t("common.admin_required")}</Badge> : null}
+        {tw.admin ? <AdminBadge /> : null}
         <RestartBadge restart={tw.restart} />
         {state?.has_backup ? (
           <Badge tone="success" title={t("boost.state.backup.hint")}>
@@ -635,174 +642,6 @@ function TweakCard({
         ) : null}
       </div>
     </Card>
-  );
-}
-
-function DnsTab({ elevated }: { elevated: boolean }) {
-  const { t } = useI18n();
-  const errorText = useErrorText();
-  const [adapters, setAdapters] = useState<DnsAdapter[] | null>(null);
-  const [rank, setRank] = useState<DnsRankEntry[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  // Multi-NIC / VPN: the user picks; default = the routed adapter (sorted first by the core).
-  const [picked, setPicked] = useState<string | null>(null);
-
-  const measure = useCallback(async () => {
-    setBusy(true);
-    const [a, r] = await Promise.all([backend.dnsAdapters(), backend.dnsRank(6)]);
-    if (a) setAdapters(a);
-    if (r) setRank(r);
-    setBusy(false);
-  }, []);
-  useEffect(() => {
-    void measure();
-  }, [measure]);
-
-  const main = adapters?.find((a) => a.guid === picked) ?? adapters?.[0] ?? null;
-  const fastest = rank?.find((r) => r.median_ms !== null) ?? null;
-
-  const apply = async (provider: string) => {
-    if (!main) return;
-    setMsg(null);
-    try {
-      await backend.dnsApply(main.guid, provider);
-      setMsg(t("boost.dns.applied", { name: main.name }));
-      setAdapters(await backend.dnsAdapters());
-    } catch (e) {
-      setMsg(errorText(e));
-    }
-  };
-  const restore = async () => {
-    if (!main) return;
-    setMsg(null);
-    try {
-      await backend.dnsRestore(main.guid);
-      setMsg(t("boost.dns.restored"));
-      setAdapters(await backend.dnsAdapters());
-    } catch (e) {
-      setMsg(errorText(e));
-    }
-  };
-
-  return (
-    <>
-      <Card className="animate-rise flex flex-wrap items-center gap-3 py-4">
-        <span className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-wide">
-          {t("boost.dns.title")}
-          <HelpHint text={t("boost.dns.help")} />
-        </span>
-        {!elevated ? <ElevateButton route="boost" tab="dns" /> : null}
-        <div className="ml-auto flex gap-2">
-          <Button
-            variant="outline"
-            disabled={busy || !inTauri}
-            onClick={measure}
-            aria-label={t("boost.dns.rank")}
-          >
-            <RefreshCw className={cn("size-4", busy && "animate-spin")} />
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!elevated || !fastest || !main || busy}
-            onClick={() => fastest && apply(fastest.id)}
-          >
-            {t("boost.dns.pick_fastest")}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!elevated || !main?.has_backup || busy}
-            onClick={restore}
-          >
-            {t("boost.dns.restore")}
-          </Button>
-        </div>
-        {adapters && adapters.length > 1 ? (
-          <label className="flex w-full items-center gap-2 text-xs text-muted-foreground">
-            {t("boost.dns.adapter_pick")}
-            <select
-              value={main?.guid ?? ""}
-              onChange={(e) => setPicked(e.target.value)}
-              className={selectClass}
-            >
-              {adapters.map((a) => (
-                <option key={a.guid} value={a.guid}>
-                  {a.primary ? `${a.name} · ${t("boost.dns.routed")}` : a.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <p className="w-full text-xs text-muted-foreground">
-          {main
-            ? t("boost.dns.adapter", {
-                name: main.name,
-                servers: main.dns.join(", ") || "—",
-                mode: main.static_dns.length > 0 ? t("boost.dns.static") : t("boost.dns.auto"),
-              })
-            : adapters
-              ? t("boost.dns.no_adapter")
-              : t("boost.dns.measuring")}
-        </p>
-        {main?.backup_servers != null ? (
-          <p className="w-full text-xs text-muted-foreground">
-            {t("boost.dns.restore_to", {
-              servers: main.backup_servers
-                ? main.backup_servers.split(",").join(", ")
-                : t("boost.dns.auto"),
-            })}
-          </p>
-        ) : null}
-        {msg ? <p className="w-full text-xs text-foreground/90">{msg}</p> : null}
-      </Card>
-      {rank === null && inTauri
-        ? [0, 1, 2, 3].map((k) => (
-            <Card key={k} className="flex items-center gap-4 py-4">
-              <Skeleton className="size-9" />
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="ml-auto h-4 w-20" />
-            </Card>
-          ))
-        : null}
-      {(rank ?? []).map((r, i) => {
-        const current = main?.provider === r.id;
-        const isFastest = fastest?.id === r.id;
-        return (
-          <Card
-            key={r.id}
-            className="panel-hover animate-rise flex flex-wrap items-center gap-4 py-4"
-            style={rise(i)}
-          >
-            <span className="num flex size-9 items-center justify-center rounded-md border border-border font-display font-semibold">
-              {i + 1}
-            </span>
-            <span className="font-display text-[14px] font-semibold">{r.name}</span>
-            <span className="num text-xs text-muted-foreground">
-              {r.primary} / {r.secondary}
-            </span>
-            {current ? <Badge tone="success">{t("boost.dns.current")}</Badge> : null}
-            {isFastest ? <Badge tone="accent">{t("boost.dns.fastest")}</Badge> : null}
-            <span className="ml-auto text-xs text-muted-foreground">{t("boost.dns.avg")}</span>
-            <span className="num w-20 text-right text-xs font-semibold">
-              {r.median_ms === null ? t("boost.dns.timeout") : `${r.median_ms.toFixed(1)} ms`}
-            </span>
-            {r.loss_pct > 0 ? (
-              <span className="num text-[11px] text-warning">
-                {t("boost.dns.loss", { loss: Math.round(r.loss_pct) })}
-              </span>
-            ) : null}
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!elevated || current || !main || busy}
-              onClick={() => apply(r.id)}
-            >
-              {t("boost.dns.pick")}
-            </Button>
-          </Card>
-        );
-      })}
-    </>
   );
 }
 
@@ -845,108 +684,111 @@ function StartupTab({
     }
   };
 
-  const enabled = items?.filter((i) => i.enabled).length ?? 0;
-  const ramByExe = new Map((apps ?? []).map((a) => [a.path.toLowerCase(), a]));
+  const ramByExe = new Map((apps ?? []).map((a) => [a.path.toLowerCase(), a.private_bytes]));
+  const ramOf = (i: StartupItem) => (i.exe ? (ramByExe.get(i.exe.toLowerCase()) ?? 0) : 0);
+  const enabled = items?.filter((i) => i.enabled) ?? [];
+  const heaviest = Math.max(0, ...enabled.map(ramOf));
+  // Two entries can start the same program: its memory counts once.
+  const cost = [...new Set(enabled.map((i) => i.exe?.toLowerCase()))].reduce(
+    (sum, exe) => sum + (ramByExe.get(exe ?? "") ?? 0),
+    0,
+  );
 
   return (
     <>
       <Card className="animate-rise flex flex-wrap items-center gap-3 py-4">
-        <span className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-wide">
-          {t("boost.startup.title")}
-          <HelpHint text={t("boost.startup.help")} />
-        </span>
         {items ? (
-          <Badge tone="neutral">
-            {t("boost.startup.count", { on: enabled, total: items.length })}
-          </Badge>
+          <Story
+            icon={<Rocket className="size-4.5" />}
+            tone={cost > 1e9 ? "warning" : "success"}
+            note={t("boost.startup.note")}
+          >
+            {t(
+              `boost.startup.story${cost > 0 ? "" : ".idle"}${enabled.length === 1 ? ".one" : ""}` as const,
+              { n: enabled.length, size: formatBytes(cost, locale) },
+            )}
+          </Story>
+        ) : (
+          <Skeleton className="h-9 w-96" />
+        )}
+        <span className="ml-auto flex items-center gap-2">
+          {!elevated && items?.some((i) => i.needs_admin) ? (
+            <ElevateButton route="boost" tab="startup" />
+          ) : null}
+          <Button
+            variant="outline"
+            disabled={busy || !inTauri}
+            onClick={load}
+            aria-label={t("boost.startup.refresh")}
+            title={t("boost.startup.refresh")}
+          >
+            <RefreshCw className={cn("size-4", busy && "animate-spin")} />
+          </Button>
+        </span>
+        {msg ? (
+          <p role="status" className="w-full text-xs">
+            {msg}
+          </p>
         ) : null}
-        {!elevated && items?.some((i) => i.needs_admin) ? (
-          <ElevateButton route="boost" tab="startup" />
-        ) : null}
-        <Button
-          variant="outline"
-          className="ml-auto"
-          disabled={busy || !inTauri}
-          onClick={load}
-          aria-label={t("boost.startup.refresh")}
-        >
-          <RefreshCw className={cn("size-4", busy && "animate-spin")} />
-        </Button>
-        <p className="w-full text-xs text-muted-foreground">{t("boost.startup.note")}</p>
-        {msg ? <p className="w-full text-xs text-foreground/90">{msg}</p> : null}
       </Card>
 
       <div className="grid gap-3 xl:grid-cols-[1.25fr_1fr]">
         <Card className="animate-rise min-w-0 py-3" style={rise(1)}>
-          <CardTitle className="mb-2">{t("boost.startup.apps")}</CardTitle>
+          <CardTitle className="mb-2" help={t("boost.startup.help")}>
+            {t("boost.startup.apps")}
+          </CardTitle>
           {items && items.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
               {t("boost.startup.empty")}
             </p>
           ) : null}
-          <ul className="divide-y divide-border">
-            {items === null && inTauri
-              ? [0, 1, 2, 3, 4].map((k) => (
-                  <li key={k} className="flex items-center gap-3 py-3">
-                    <Skeleton className="size-7" />
-                    <div className="flex-1 space-y-1.5">
-                      <Skeleton className="h-3.5 w-40" />
-                      <Skeleton className="h-3 w-64" />
-                    </div>
-                    <Skeleton className="h-6 w-11 rounded-full" />
-                  </li>
-                ))
-              : null}
-            {(items ?? []).map((it) => {
-              const locked = it.protected || (it.needs_admin && !elevated);
-              const running = it.exe ? ramByExe.get(it.exe.toLowerCase()) : undefined;
-              return (
-                <li key={`${it.location}:${it.name}`} className="flex items-center gap-3 py-2.5">
+          {items === null && inTauri
+            ? [0, 1, 2, 3, 4].map((k) => <Skeleton key={k} className="my-3 h-7" />)
+            : null}
+          <BarList
+            rows={[...(items ?? [])]
+              .sort((a, b) => Number(b.enabled) - Number(a.enabled) || ramOf(b) - ramOf(a))
+              .map((it) => ({
+                id: `${it.location}:${it.name}`,
+                icon: (
                   <ExeIcon
                     path={it.exe}
                     name={it.name}
                     className={cn("size-7", !it.enabled && "opacity-50 grayscale")}
                   />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2">
+                ),
+                name: (
+                  <span className={cn(!it.enabled && "text-muted-foreground")}>
+                    <ExeName path={it.exe} name={it.name} />
+                  </span>
+                ),
+                sub: t(`boost.startup.loc.${it.location}`),
+                title: it.command,
+                value: ramOf(it) || null,
+                text: ramOf(it) ? formatBytes(ramOf(it), locale) : t("boost.startup.closed"),
+                focus: it.enabled && ramOf(it) > 0 && ramOf(it) === heaviest,
+                end: (
+                  <>
+                    {it.protected || (it.needs_admin && !elevated) ? (
                       <span
-                        className={cn(
-                          "truncate text-sm font-medium",
-                          !it.enabled && "text-muted-foreground line-through decoration-border",
-                        )}
+                        title={t(it.protected ? "boost.startup.security" : "common.admin_required")}
                       >
-                        {it.name}
-                      </span>
-                      {running ? (
-                        <span className="num shrink-0 text-[11px] text-muted-foreground">
-                          {t("ram.startup.now", {
-                            size: formatBytes(running.private_bytes, locale),
-                          })}
+                        <Lock aria-hidden className="size-3.5 text-muted-foreground" />
+                        <span className="sr-only">
+                          {t(it.protected ? "boost.startup.security" : "common.admin_required")}
                         </span>
-                      ) : null}
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground" title={it.command}>
-                      {t(`boost.startup.loc.${it.location}`)} · {it.command}
-                    </p>
-                  </div>
-                  {it.protected ? (
-                    <Badge tone="neutral">
-                      <Lock className="mr-1 size-3" />
-                      {t("boost.startup.security")}
-                    </Badge>
-                  ) : it.needs_admin && !elevated ? (
-                    <Badge tone="neutral">{t("common.admin_required")}</Badge>
-                  ) : null}
-                  <Switch
-                    checked={it.enabled}
-                    disabled={locked}
-                    onCheckedChange={(on) => toggle(it, on)}
-                    aria-label={it.name}
-                  />
-                </li>
-              );
-            })}
-          </ul>
+                      </span>
+                    ) : null}
+                    <Switch
+                      checked={it.enabled}
+                      disabled={it.protected || (it.needs_admin && !elevated)}
+                      onCheckedChange={(on) => toggle(it, on)}
+                      aria-label={it.name}
+                    />
+                  </>
+                ),
+              }))}
+          />
         </Card>
 
         <Card className="animate-rise min-w-0 py-3" style={rise(2)}>
@@ -955,10 +797,8 @@ function StartupTab({
           </CardTitle>
           <RamApps
             apps={apps}
-            startup={items}
             elevated={elevated}
             limit={8}
-            onStartupOff={(it) => void toggle(it, false)}
             onOpenProcs={onOpenProcs}
             onEnded={load}
           />

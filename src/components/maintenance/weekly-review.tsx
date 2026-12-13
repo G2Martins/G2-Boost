@@ -415,12 +415,12 @@ function Station({
           )}
         />
       </div>
-      <p className="flex items-center gap-2 text-[13px] font-semibold">
+      <p
+        className="flex items-center gap-2 text-[13px] font-semibold"
+        title={t(`maint3.runs.${step}` as I18nKey)}
+      >
         <Icon className="size-4 shrink-0 text-muted-foreground" />
         {t(`maint3.step.${step}` as I18nKey)}
-      </p>
-      <p className="font-mono text-[10.5px] leading-snug text-muted-foreground">
-        {t(`maint3.runs.${step}` as I18nKey)}
       </p>
       <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <Clock className="size-3" />

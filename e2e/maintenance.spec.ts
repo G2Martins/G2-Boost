@@ -58,7 +58,10 @@ test("maintenance offers the weekly review and the quick fixes, locked without a
     await expect(page.getByRole("heading", { level: 3, name: t[key] })).toBeVisible();
   }
   // Each tool says what it runs; nothing can start in the browser.
-  await expect(page.getByText(t["maint3.inside.sfc"])).toBeVisible();
-  await expect(page.getByText(t["maint3.fix.wu_reset.inside"])).toBeVisible();
+  // What runs under the hood is one click away, not in everyone's face.
+  const inside = page.getByText(t["maint3.fix.wu_reset.inside"]);
+  await expect(inside).toBeHidden();
+  await page.getByText(t["maint3.inside"], { exact: true }).first().click();
+  await expect(inside).toBeVisible();
   await expect(page.getByRole("button", { name: t["maint3.fix.audio.button"] })).toBeDisabled();
 });

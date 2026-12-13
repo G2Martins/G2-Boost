@@ -155,7 +155,7 @@ test("RAM: live split, when a purge helps, before/after, who uses it", async ({ 
   await expect(bar).toBeVisible();
 
   // Real icon or the name's tile: the row is there either way, with what it costs.
-  const row = page.getByRole("listitem").filter({ hasText: "discord.exe" });
+  const row = page.getByRole("listitem").filter({ hasText: "Discord" });
   await expect(row.getByText("700 MB")).toBeVisible();
   await expect(row.locator("[data-icon-fallback]")).toBeVisible();
   await expect(row.getByText(t["ram.apps.startup"])).toBeVisible();
@@ -188,7 +188,8 @@ test("startup items show their program and what it uses now", async ({ page }) =
   await fakeBackend(page, "boost", "startup");
   await open(page, "boost", t["boost.title"]);
   const item = page.getByRole("listitem").filter({ hasText: "Discord" }).first();
-  await expect(item.getByText("usa 700 MB agora")).toBeVisible();
+  await expect(item.getByText("700 MB")).toBeVisible();
+  await expect(page.getByText("1 programa abre com o Windows e ocupa 700 MB agora")).toBeVisible();
   await expect(item.locator("[data-icon-fallback]")).toBeVisible();
   await expect(page.getByRole("heading", { name: t["ram.heavy.title"] })).toBeVisible();
 });

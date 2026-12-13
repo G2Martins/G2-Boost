@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { AdminBadge } from "@/components/elevate-button";
 import { Badge, Button, Modal, selectClass } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/toast";
 import { categoryKey, TWEAKS, tweakDesc, tweakName } from "@/data/catalogs";
@@ -185,9 +186,7 @@ export function EditorModal({
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
                         {label}
-                        {tw.admin ? (
-                          <Badge tone="neutral">{t("common.admin_required")}</Badge>
-                        ) : null}
+                        {tw.admin ? <AdminBadge /> : null}
                         {tw.beta ? <Badge tone="accent">{t("common.beta")}</Badge> : null}
                       </span>
                       <span className="line-clamp-1 text-xs text-muted-foreground" title={desc}>

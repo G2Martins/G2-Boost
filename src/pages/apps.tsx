@@ -18,7 +18,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { InstallTab } from "@/components/apps/install-tab";
 import { UpdatesTab } from "@/components/apps/updates-tab";
-import { useErrorText } from "@/components/elevate-button";
+import { AdminBadge, useErrorText } from "@/components/elevate-button";
 import { LuliCard } from "@/components/luli-card";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
 import { ExeIcon, IconTile, useIcon } from "@/components/ui/exe-icon";
@@ -1077,9 +1077,7 @@ function LeftoverGroupRow({
                     <span>{t("apps.idle", { n: x.idle_days })}</span>
                   ) : null}
                   {x.precious ? <Badge tone="warning">{t("apps.precious")}</Badge> : null}
-                  {x.needs_admin ? (
-                    <Badge tone="neutral">{t("common.admin_required")}</Badge>
-                  ) : null}
+                  {x.needs_admin ? <AdminBadge /> : null}
                 </p>
               </div>
               <span className="num shrink-0 text-xs text-muted-foreground">

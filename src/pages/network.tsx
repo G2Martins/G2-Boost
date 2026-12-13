@@ -1,4 +1,18 @@
-import { Activity, Check, Gamepad2, Loader2, Play, Power, Route, Square, X } from "lucide-react";
+import {
+  Activity,
+  Check,
+  ChevronRight,
+  Gamepad2,
+  Loader2,
+  MapPin,
+  Pause,
+  Play,
+  Route,
+  Router,
+  Square,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LuliCard } from "@/components/luli-card";
 import { DevicesTab } from "@/components/network/devices-tab";
@@ -6,16 +20,16 @@ import { DiagnosisTab } from "@/components/network/diagnosis-tab";
 import { RepairConnectionCard } from "@/components/network/repair-connection";
 import { NetUsageTab, WifiTab } from "@/components/network/usage-wifi";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
+import { BrandIcon } from "@/components/ui/brand-icon";
+import { BarList, Story } from "@/components/ui/charts";
 import { Gauge } from "@/components/ui/gauge";
 import {
-  Badge,
   Button,
   Card,
   CardTitle,
   EmptyState,
   HelpHint,
   MetricRow,
-  StatusPill,
   Tabs,
   TabsContent,
   TabsList,
@@ -68,7 +82,7 @@ export function NetworkPage() {
           <TabsContent value="diagnosis">
             <PageBody className="px-0 pb-0">
               <LuliCard
-                findings={["nic_power_saving"]}
+                findings={["browser_no_gpu", "nic_power_saving"]}
                 asks={[{ label: "luli.ask.network.slow", data: ["network.diagnosis"] }]}
               />
               <DiagnosisTab />
@@ -224,48 +238,56 @@ function Monitor() {
   }, [samples, targets]);
   usePageData("network.monitor", luliData);
   const enough = samples.length >= 10;
-  const stable = enough && primary.loss <= 5 && (primary.jitter ?? 0) <= 15 && primary.spikes === 0;
+  const steady = (s: ReturnType<typeof statsOf>) =>
+    s.loss <= 5 && (s.jitter ?? 0) <= 15 && s.spikes === 0;
+  // A router that also stutters means the trouble is inside the house, whatever the internet does.
+  const router = gateway ? statsOf(samples.map((s) => s.rtt[targets.length - 1] ?? null)) : null;
+  const verdict = !enough
+    ? "waiting"
+    : steady(primary)
+      ? "good"
+      : router && router.loss < 100 && !steady(router)
+        ? "router"
+        : "internet";
   const fmt = (v: number | null) => (v === null ? "—" : formatMs(v, locale));
 
   return (
     <>
       <Card className="animate-rise flex flex-wrap items-center gap-4 py-4">
-        <span className="font-display text-[15px] font-semibold tracking-wide">
-          {t("network.monitor.title")}
-        </span>
-        <Button variant="outline" size="sm" onClick={() => setOn((v) => !v)} disabled={!inTauri}>
-          <Power className="size-4" />
+        <Story
+          icon={
+            verdict === "router" ? (
+              <Router className="size-4.5" />
+            ) : verdict === "internet" ? (
+              <TriangleAlert className="size-4.5" />
+            ) : (
+              <Activity className="size-4.5" />
+            )
+          }
+          tone={verdict === "waiting" ? "neutral" : verdict === "good" ? "success" : "warning"}
+          note={verdict === "waiting" ? undefined : t(`network.verdict.${verdict}.note`)}
+        >
+          {!inTauri
+            ? t("common.app_only")
+            : on || enough
+              ? t(`network.verdict.${verdict}`, { ms: fmt(primary.avg) })
+              : t("network.verdict.paused")}
+        </Story>
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          onClick={() => setOn((v) => !v)}
+          disabled={!inTauri}
+        >
+          {on ? <Pause className="size-4" /> : <Play className="size-4" />}
           {on ? t("network.monitor.off") : t("network.monitor.on")}
         </Button>
-        {!inTauri ? (
-          <span className="text-xs text-muted-foreground">{t("common.app_only")}</span>
-        ) : null}
-        <div className="ml-auto flex gap-2">
-          <Badge className="bg-card-hover text-foreground">
-            {t("network.monitor.targets.internet")}
-          </Badge>
-          <Badge tone="neutral" title={t("common.soon")}>
-            {t("network.monitor.targets.gateway")}
-          </Badge>
-          <Badge tone="neutral" title={t("common.soon")}>
-            {t("network.monitor.targets.aws")}
-          </Badge>
-        </div>
       </Card>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
         <Card className="animate-rise" style={rise(1)}>
           <CardTitle help={t("network.health.help")}>{t("network.health")}</CardTitle>
-          <StatusPill
-            tone={!enough ? "neutral" : stable ? "success" : "warning"}
-            className="w-full justify-center"
-          >
-            {!enough
-              ? t("network.monitor.waiting")
-              : stable
-                ? t("network.stable")
-                : t("network.unstable")}
-          </StatusPill>
-          <div className="mt-2 divide-y divide-border">
+          <div className="divide-y divide-border">
             <MetricRow
               label={t("network.latency")}
               value={fmt(primary.avg)}
@@ -295,6 +317,11 @@ function Monitor() {
                 {targets.map((tg) => (
                   <span key={tg.id} className="flex items-center gap-1.5">
                     <span className="size-2 rounded-full" style={{ background: tg.color }} />
+                    {tg.id === "gateway" ? (
+                      <Router className="size-3.5 text-muted-foreground" />
+                    ) : (
+                      <BrandIcon id={tg.id} name={tg.label} className="size-4" />
+                    )}
                     {tg.label}
                   </span>
                 ))}
@@ -686,9 +713,9 @@ function ActivityTable({ result }: { result: SpeedResult | null }) {
 /* ================= Games (Steam Datagram Relay POPs, pinged natively) ================= */
 
 const GAMES = [
-  { appid: 730, name: "Counter-Strike 2", publisher: "Valve" },
-  { appid: 570, name: "Dota 2", publisher: "Valve" },
-  { appid: 1422450, name: "Deadlock", publisher: "Valve" },
+  { appid: 730, name: "Counter-Strike 2" },
+  { appid: 570, name: "Dota 2" },
+  { appid: 1422450, name: "Deadlock" },
 ] as const;
 
 type SdrConfig = {
@@ -781,14 +808,10 @@ function Games() {
   }, [rows]);
 
   const game = GAMES.find((g) => g.appid === appid);
-  const dot = (rtt: number | null) =>
-    rtt === null
-      ? "bg-destructive"
-      : rtt < 60
-        ? "bg-success"
-        : rtt < 120
-          ? "bg-warning"
-          : "bg-destructive";
+  const best = rows
+    .filter((r) => r.rtt !== null)
+    .reduce<ServerRow | null>((a, b) => (a && (a.rtt ?? 0) <= (b.rtt ?? 0) ? a : b), null);
+  const bestMs = best?.rtt ?? 0;
 
   return (
     <>
@@ -796,7 +819,6 @@ function Games() {
         <span className="font-display text-[15px] font-semibold tracking-wide">
           {t("network.games.pick")}
         </span>
-        <span className="text-xs text-muted-foreground">{t("network.games.source")}</span>
         <div className="ml-auto flex gap-2">
           {GAMES.map((g) => (
             <Button
@@ -820,27 +842,6 @@ function Games() {
         </Card>
       ) : null}
       <Card className="animate-rise" style={rise(1)}>
-        <CardTitle
-          right={
-            when ? (
-              <span className="text-xs text-muted-foreground">
-                {t("common.updated_at", { when: when.toLocaleString(locale) })}
-              </span>
-            ) : busy ? (
-              <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin text-primary" />
-                {t("network.games.loading")}
-              </span>
-            ) : null
-          }
-        >
-          {t("network.games.last")}
-          {game ? (
-            <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
-              {game.name}
-            </span>
-          ) : null}
-        </CardTitle>
         {rows.length === 0 && !busy ? (
           <EmptyState
             icon={<Gamepad2 className="size-5" />}
@@ -848,42 +849,71 @@ function Games() {
             body={t("network.games.hint")}
           />
         ) : (
-          <div className="flex flex-col gap-3">
-            <div className="flex justify-between px-3 text-xs text-muted-foreground">
-              <span>{t("network.games.servers")}</span>
-              <span>Ethernet</span>
+          <>
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              {busy || !best ? (
+                <Story
+                  icon={
+                    busy ? (
+                      <Loader2 className="size-4.5 animate-spin" />
+                    ) : (
+                      <TriangleAlert className="size-4.5" />
+                    )
+                  }
+                >
+                  {t(busy ? "network.games.loading" : "network.games.none")}
+                </Story>
+              ) : (
+                <Story
+                  icon={<MapPin className="size-4.5" />}
+                  tone={bestMs < 60 ? "success" : bestMs < 120 ? "warning" : "danger"}
+                  note={t(
+                    `network.games.story.${bestMs < 60 ? "good" : bestMs < 120 ? "ok" : "far"}`,
+                  )}
+                >
+                  {t("network.games.story", {
+                    game: game?.name ?? "",
+                    place: best.desc,
+                    ms: formatMs(bestMs, locale),
+                  })}
+                </Story>
+              )}
+              {when ? (
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {t("common.updated_at", { when: when.toLocaleTimeString(locale) })}
+                </span>
+              ) : null}
             </div>
-            {grouped.map(([region, list]) => (
-              <div key={region} className="rounded-md border border-border">
-                <div className="flex items-center gap-2 bg-card-hover px-3 py-2 font-display text-[13px] font-semibold">
+            {grouped.map(([region, list], i) => (
+              <details key={region} open={i === 0} className="group border-t border-border">
+                <summary className="flex cursor-pointer items-center gap-2 py-2.5 text-[13px] font-semibold">
+                  <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
                   {t(region)}
-                  <Badge className="bg-background text-muted-foreground">{list.length}</Badge>
-                </div>
-                {list.map((r) => (
-                  <div
-                    key={r.code}
-                    className="flex items-center gap-3 border-t border-border/60 px-3 py-2 text-xs"
-                  >
-                    <span className="flex flex-col">
-                      <span className="font-semibold">{r.desc}</span>
-                      <span className="text-muted-foreground">
-                        {game?.publisher} · {r.code} · <span className="num">{r.ip}</span>
-                      </span>
-                    </span>
-                    <span className="ml-auto flex items-center gap-2">
-                      <span className={cn("size-2 rounded-full", dot(r.rtt))} />
-                      <span className="num font-semibold">
-                        {r.rtt === null ? t("network.tools.timeout") : formatMs(r.rtt, locale)}
-                      </span>
-                      {r.loss > 0 && r.rtt !== null ? (
-                        <span className="text-muted-foreground">({r.loss.toFixed(0)} %)</span>
-                      ) : null}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  <span className="num ml-auto text-xs font-normal text-muted-foreground">
+                    {list[0]?.rtt == null
+                      ? t("network.tools.timeout")
+                      : t("network.games.from", { ms: formatMs(list[0].rtt, locale) })}
+                  </span>
+                </summary>
+                <BarList
+                  className="pb-3 pl-6"
+                  max={Math.max(...rows.map((r) => r.rtt ?? 0))}
+                  rows={list.map((r) => ({
+                    id: r.code,
+                    name: r.desc,
+                    value: r.rtt,
+                    text: `${r.rtt === null ? t("network.tools.timeout") : formatMs(r.rtt, locale)}${
+                      r.loss > 0 && r.rtt !== null
+                        ? ` · ${t("network.games.loss", { pct: r.loss.toFixed(0) })}`
+                        : ""
+                    }`,
+                    focus: r === best,
+                    title: r.ip,
+                  }))}
+                />
+              </details>
             ))}
-          </div>
+          </>
         )}
       </Card>
     </>

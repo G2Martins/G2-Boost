@@ -13,7 +13,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { useErrorText } from "@/components/elevate-button";
+import { AdminBadge, useErrorText } from "@/components/elevate-button";
 import { LuliMark } from "@/components/luli-card";
 import { LuliInstructionsCard, LuliMemoryCard, LuliSidebar } from "@/components/luli-sidebar";
 import { LuliThinking, TypeText } from "@/components/luli-typing";
@@ -520,7 +520,7 @@ function AnswerExtras({ answer, latest }: { answer: Answer; latest: boolean }) {
               return (
                 <li key={id} className="flex flex-wrap items-center gap-2 text-sm">
                   <span>{t(tweakName(id))}</span>
-                  {tw?.admin ? <Badge tone="neutral">{t("common.admin_required")}</Badge> : null}
+                  {tw?.admin ? <AdminBadge /> : null}
                   {done[id] ? (
                     <span className="ml-auto text-xs text-muted-foreground">{done[id]}</span>
                   ) : (
@@ -541,9 +541,7 @@ function AnswerExtras({ answer, latest }: { answer: Answer; latest: boolean }) {
               return (
                 <li key={k} className="flex flex-wrap items-center gap-2 text-sm">
                   <span>{t("ai.action.startup", { name: it.name })}</span>
-                  {it.needs_admin ? (
-                    <Badge tone="neutral">{t("common.admin_required")}</Badge>
-                  ) : null}
+                  {it.needs_admin ? <AdminBadge /> : null}
                   {done[k] ? (
                     <span className="ml-auto text-xs text-muted-foreground">{done[k]}</span>
                   ) : (
