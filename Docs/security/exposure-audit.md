@@ -1,6 +1,6 @@
 # Segurança › Exposição (auditoria de acesso remoto)
 
-**Última revisão:** 2026-10-25 (a página ganhou abas: esta auditoria é a aba **Exposição**; a aba **Antivírus** está em [antivirus.md](./antivirus.md)) · 2026-10-22 · Rodada 7, frente "Auditoria de acesso remoto e exposição" ([../core/next-steps.md](../core/next-steps.md)) · Código: `crates/core/src/exposure.rs`; shell `src-tauri/src/lib.rs` (`exposure_*`, monitor no laço de rotinas); UI `src/pages/security.tsx` (rota `security`); MCP `get_exposure_report`.
+**Última revisão:** 2026-12-13 (`own_app`) · 2026-10-25 (a página ganhou abas: esta auditoria é a aba **Exposição**; a aba **Antivírus** está em [antivirus.md](./antivirus.md)) · 2026-10-22 · Rodada 7, frente "Auditoria de acesso remoto e exposição" ([../core/next-steps.md](../core/next-steps.md)) · Código: `crates/core/src/exposure.rs`; shell `src-tauri/src/lib.rs` (`exposure_*`, monitor no laço de rotinas); UI `src/pages/security.tsx` (rota `security`); MCP `get_exposure_report`.
 
 **O que é:** uma auditoria de **por onde alguém de fora chega neste PC** e como fechar cada porta. **Não é antivírus** (a tela diz isso): não procura vírus, não mata processo, não apaga nada.
 
@@ -25,6 +25,7 @@ Cada verificação tem a decisão numa função pura testada (`exposure::tests`)
 | `persistence` | tarefas (Task Scheduler COM, recursivo, sem a pasta `\Microsoft`, só ativas) e serviços de processo próprio/compartilhado | não (elevado vê mais tarefas) | exe sem assinatura em pasta do usuário (alta), sem assinatura (média), assinado mas em Temp/Downloads/Public (média), `rundll32`/`regsvr32`/`mshta`/`wscript`/`cscript`/`powershell`/`cmd`/`msiexec` com argumento em pasta do usuário (alta). Assinado em AppData = normal (atualizadores por usuário) | tarefa: `task_disable {path}` (só tarefas do último relatório) |
 | `guest` | WMI `Win32_UserAccount` local, SID terminando em `-501` | não | ativada (média) | sem botão |
 | `antivirus` | WMI `root\SecurityCenter2 AntiVirusProduct`, `productState` (bits 12–15 = 1 ligado; bits 4–7 = 0 em dia) | não | nenhum ligado (alta) ou ligado só com definições velhas (média) | sem botão |
+| `own_app` | `protect::exe_chain_safe` do próprio exe | não | cópia instalada numa pasta que outros podem gravar (média); portátil (baixa); desenvolvimento = ok | sem botão: abrir elevado fecha a pasta; senão, reinstalar em Arquivos de Programas |
 
 **Assinatura:** `WinVerifyTrust` (`WINTRUST_ACTION_GENERIC_VERIFY_V2`, sem revogação, só cache de URL) e, quando o arquivo não tem assinatura embutida, o hash Authenticode procurado nos catálogos do sistema (`CryptCATAdmin*`, SHA256 e SHA1): muitos programas do Windows fora de `%windir%` são assinados só por catálogo (ex.: `wmpnetwk.exe`, que aparecia como "sem assinatura" antes do fallback). Cache por caminho, verificação em paralelo (rayon), só para programas fora de `%windir%`.
 

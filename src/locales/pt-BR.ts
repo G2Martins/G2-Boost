@@ -2319,6 +2319,11 @@ export const ptBR = {
     "Conta sem senha que qualquer pessoa pode usar neste PC. Deve ficar desativada.",
   "security.check.guest.ok": "Desativada",
   "security.check.guest.exposed": "Ativada",
+  "security.check.own_app.title": "Pasta do G2 Boost",
+  "security.check.own_app.body":
+    "Se outro programa puder trocar o G2 Boost por uma cópia falsa, ela abriria como administrador. Atualize o G2 Boost e abra uma vez como administrador: ele fecha a pasta sozinho. Se continuar assim, reinstale em Arquivos de Programas.",
+  "security.check.own_app.ok": "Protegida",
+  "security.check.own_app.exposed": "Aberta para outros programas",
   "security.check.antivirus.title": "Antivírus",
   "security.check.antivirus.body":
     "Proteção em tempo real registrada no Windows. Um ligado e atualizado basta.",

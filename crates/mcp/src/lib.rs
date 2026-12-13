@@ -163,7 +163,7 @@ struct PlanArgs {
 struct DnsArgs {
     /// Adapter GUID (run_console "rede" or get_pc_context).
     adapter: String,
-    /// Provider id: cloudflare, google, quad9, opendns, adguard, cleanbrowsing, controld, nextdns, dnsbr, mullvad (see the app's DNS Optimizer).
+    /// Provider id: cloudflare, quad9, google, nextdns, opendns, controld, adguard, verisign, comodo, neustar.
     provider: String,
 }
 

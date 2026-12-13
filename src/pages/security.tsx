@@ -55,7 +55,7 @@ const GROUPS: { id: "remote" | "network" | "system"; checks: ExposureCheckId[] }
     id: "network",
     checks: ["firewall", "upnp", "inbound", "listeners", "smb1_server", "smb1_client"],
   },
-  { id: "system", checks: ["antivirus", "persistence", "guest"] },
+  { id: "system", checks: ["antivirus", "persistence", "guest", "own_app"] },
 ];
 const ORDER = GROUPS.flatMap((g) => g.checks);
 const RANK: Record<ExposureSeverity, number> = { info: 0, low: 1, medium: 2, high: 3 };

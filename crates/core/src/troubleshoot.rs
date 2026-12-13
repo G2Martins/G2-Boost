@@ -462,10 +462,7 @@ fn record(o: &Outcome) {
     let skip = all.len().saturating_sub(HISTORY_MAX);
     all.drain(..skip);
     let f = history_file();
-    if let Some(dir) = f.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(f, serde_json::to_string_pretty(&all).unwrap_or_default());
+    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
 }
 
 #[cfg(test)]

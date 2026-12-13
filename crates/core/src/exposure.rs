@@ -163,7 +163,7 @@ impl Item {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Check {
     /// `rdp`, `nla`, `remote_assistance`, `winrm`, `smb1_server`, `smb1_client`, `firewall`,
-    /// `upnp`, `remote_apps`, `listeners`, `inbound`, `sessions`, `persistence`, `guest`, `antivirus`.
+    /// `upnp`, `remote_apps`, `listeners`, `inbound`, `sessions`, `persistence`, `guest`, `antivirus`, `own_app`.
     pub id: &'static str,
     pub state: State,
     /// Meaningful when `state == Exposed`.
@@ -1229,6 +1229,16 @@ fn winrm_check(conns: &[Conn]) -> Check {
     c
 }
 
+/// Our own exe, often started as administrator: in a folder other programs can write, one of them
+/// could replace it. Opened elevated, an installed copy closes its folder (`protect`); still open
+/// here = that did not happen. A portable copy stays where the user put it.
+fn own_app_check(kind: &str, closed: bool) -> Check {
+    if closed || kind == "dev" {
+        return Check::ok("own_app");
+    }
+    Check::exposed("own_app", if kind == "installed" { Severity::Medium } else { Severity::Low }).detail("kind", kind)
+}
+
 /* ---------------- reports ---------------- */
 
 fn ms(t: Instant) -> u64 {
@@ -1259,6 +1269,9 @@ pub fn report() -> Report {
         Some(false) => Check::ok("guest"),
         None => Check::unknown("guest", "unreadable"),
     });
+    if let Ok(exe) = std::env::current_exe() {
+        checks.push(own_app_check(crate::selfupdate::install_kind(&exe), crate::protect::exe_chain_safe(&exe)));
+    }
     let upnp = upnp.join().unwrap_or(Err("timeout"));
     checks.push(upnp_check(&upnp, &my_ips()));
     remember(&checks);
@@ -1707,6 +1720,15 @@ mod tests {
 
     fn ids(c: &Check) -> (&'static str, State, Severity) {
         (c.id, c.state, c.severity)
+    }
+
+    #[test]
+    fn our_own_folder_counts_when_others_can_write_it() {
+        assert_eq!(own_app_check("installed", true).state, State::Ok);
+        assert_eq!(own_app_check("dev", false).state, State::Ok);
+        let c = own_app_check("installed", false);
+        assert_eq!((c.state, c.severity), (State::Exposed, Severity::Medium));
+        assert_eq!(own_app_check("portable", false).severity, Severity::Low);
     }
 
     #[test]

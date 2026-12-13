@@ -4,6 +4,7 @@
 //! (after the client gave up waiting) changes nothing. Admin-only actions answer `needs_admin`
 //! instead of elevating.
 
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use g2boost_core::{apps, boost, cleanup, disk, dns, power, procs, restore, settings, startup, visualfx, winget};
@@ -17,20 +18,38 @@ use windows::core::PCWSTR;
 /// Past this, a "Yes" is stale: the client has likely timed out and moved on.
 const ANSWER_WINDOW: Duration = Duration::from_secs(180);
 const MAX_LINES: usize = 14;
+/// A "Yes" faster than this was not read (a key or click meant for the window that had the focus):
+/// the dialog is shown again.
+const READ_TIME: Duration = Duration::from_millis(1200);
+/// After a "No" new requests wait this long, doubled for each further "No" in a row (up to 5 min):
+/// a client cannot wear the person down with one dialog after another.
+const PAUSE: Duration = Duration::from_secs(4);
+
+/// "No"s in a row and when the last one was. Locked while a dialog is up: one at a time.
+static NOES: Mutex<(u32, Option<Instant>)> = Mutex::new((0, None));
+
+fn pause_after(noes: u32) -> Duration {
+    (PAUSE * 2u32.pow(noes.saturating_sub(1).min(7))).min(Duration::from_secs(300))
+}
 
 fn is_pt() -> bool {
     // SAFETY: plain query; primary language id 0x16 = Portuguese.
     (unsafe { GetUserDefaultUILanguage() } & 0x3FF) == 0x16
 }
 
-/// One printable line: no control characters and no bidi overrides that could disguise a name.
+/// One printable line: no control characters, bidi overrides or invisible characters that could
+/// disguise a name. Too long, the middle goes: the end of a path says what it is.
 pub fn clean_line(s: &str, max: usize) -> String {
-    let t: String = s
-        .chars()
-        .map(|c| if c.is_control() || matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}') { ' ' } else { c })
-        .collect();
-    let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
-    if t.chars().count() > max { t.chars().take(max).collect::<String>() + "…" } else { t }
+    let hidden = |c: char| {
+        c.is_control() || matches!(c, '\u{AD}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
+    };
+    let t: String = s.chars().map(|c| if hidden(c) { ' ' } else { c }).collect();
+    let t: Vec<char> = t.split_whitespace().collect::<Vec<_>>().join(" ").chars().collect();
+    if t.len() <= max {
+        return t.into_iter().collect();
+    }
+    let tail = max / 2;
+    t[..max - tail].iter().chain(['…'].iter()).chain(&t[t.len() - tail..]).collect()
 }
 
 /// The dialog body: what will happen, every item (`confirm` never asks with more than
@@ -57,20 +76,41 @@ pub fn confirm(action: (&str, &str), details: &[String]) -> Result<(), Value> {
             "note": format!("The confirmation dialog shows at most {MAX_LINES} items: ask again with {MAX_LINES} or fewer per request. Nothing changed."),
         }));
     }
+    let Ok(mut noes) = NOES.try_lock() else {
+        return Err(json!({ "error": "busy", "note": "Another confirmation is on the screen: wait for its answer. Nothing changed." }));
+    };
+    if let Some(left) = noes.1.and_then(|at| pause_after(noes.0).checked_sub(at.elapsed())).filter(|d| !d.is_zero()) {
+        return Err(json!({
+            "error": "declined_recently",
+            "retry_after_secs": left.as_secs() + 1,
+            "note": "The person at the PC just said no. Ask them in the conversation before asking again. Nothing changed.",
+        }));
+    }
     let pt = is_pt();
     let body = g2boost_core::registry::wide(&dialog_text(pt, action, details));
     let title = g2boost_core::registry::wide(if pt { "G2 Boost: confirmar pedido do Claude" } else { "G2 Boost: confirm Claude's request" });
     let t0 = Instant::now();
-    // SAFETY: both strings outlive the call; no owner window (the dialog is topmost and task-modal).
-    let r = unsafe {
-        MessageBoxW(
-            None,
-            PCWSTR(body.as_ptr()),
-            PCWSTR(title.as_ptr()),
-            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND | MB_TASKMODAL,
-        )
+    let yes = loop {
+        let shown = Instant::now();
+        // SAFETY: both strings outlive the call; no owner window (the dialog is topmost and task-modal).
+        let r = unsafe {
+            MessageBoxW(
+                None,
+                PCWSTR(body.as_ptr()),
+                PCWSTR(title.as_ptr()),
+                MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND | MB_TASKMODAL,
+            )
+        };
+        if r != IDYES || shown.elapsed() >= READ_TIME {
+            break r == IDYES;
+        }
     };
-    if r == IDYES && t0.elapsed() < ANSWER_WINDOW { Ok(()) } else { Err(declined()) }
+    if !yes {
+        *noes = (noes.0 + 1, Some(Instant::now()));
+        return Err(declined());
+    }
+    *noes = (0, None);
+    if t0.elapsed() < ANSWER_WINDOW { Ok(()) } else { Err(declined()) }
 }
 
 fn declined() -> Value {
@@ -178,7 +218,11 @@ pub fn set_dns(adapter: &str, provider: &str) -> Value {
     let Some(a) = dns::adapters().into_iter().find(|a| a.guid.eq_ignore_ascii_case(adapter)) else {
         return json!({ "error": "unknown_adapter" });
     };
-    if let Err(v) = confirm(("trocar o DNS do adaptador (backup antes)", "change the adapter's DNS (backup first)"), &[a.name.clone(), format!("-> {provider}")]) {
+    let Some((_, name, p, s)) = dns::PROVIDERS.iter().find(|(id, ..)| *id == provider) else {
+        return json!({ "error": "unknown_provider", "valid": dns::PROVIDERS.iter().map(|(id, ..)| *id).collect::<Vec<_>>() });
+    };
+    let ip = |b: &[u8; 4]| std::net::Ipv4Addr::from(*b);
+    if let Err(v) = confirm(("trocar o DNS do adaptador (backup antes)", "change the adapter's DNS (backup first)"), &[a.name.clone(), format!("-> {name} ({}, {})", ip(p), ip(s))]) {
         return v;
     }
     match dns::apply(&a.guid, provider) {
@@ -406,6 +450,23 @@ mod tests {
         assert!(t.contains("• item 0") && t.contains("• item 13"), "every item is shown");
         assert!(dialog_text(false, ("limpar", "clean"), &[]).contains("Claude asked G2 Boost to:"));
         assert!(clean_line(&"x".repeat(300), 150).chars().count() <= 151);
+        let long = format!(r"C:\Users\a\{}\tese.docx", "pasta ".repeat(60));
+        assert!(clean_line(&long, 150).ends_with(r"\tese.docx"), "the end of a path stays readable");
+        assert_eq!(clean_line("pay\u{200B}pal\u{FEFF}", 100), "pay pal");
+    }
+
+    /// One dialog at a time, and a growing pause after each "No" (checked without opening one).
+    #[test]
+    fn a_refusal_pauses_new_dialogs() {
+        assert_eq!((pause_after(1), pause_after(2), pause_after(20)), (PAUSE, PAUSE * 2, Duration::from_secs(300)));
+        let ask = || confirm(("limpar", "clean"), &["x".into()]).unwrap_err();
+        {
+            let _dialog = NOES.lock().unwrap();
+            assert_eq!(ask()["error"], "busy");
+        }
+        *NOES.lock().unwrap() = (3, Some(Instant::now()));
+        assert_eq!(ask()["error"], "declined_recently");
+        *NOES.lock().unwrap() = (0, None);
     }
 
     /// More items than the dialog shows: refused before any dialog (this test would block on one).

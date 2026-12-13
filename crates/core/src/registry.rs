@@ -416,9 +416,12 @@ pub fn documents_g2() -> std::io::Result<PathBuf> {
 }
 
 /// `%LOCALAPPDATA%\G2 Boost`, or `<exe folder>\data` for the portable zip (a `portable.txt`
-/// next to the exe). `G2BOOST_DATA_DIR` overrides both (tests).
+/// next to the exe). `G2BOOST_DATA_DIR` overrides both (tests); an elevated release build ignores
+/// it, because any program of the user can set it for the next start.
 pub fn data_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("G2BOOST_DATA_DIR") {
+    if (cfg!(debug_assertions) || !crate::system::is_elevated())
+        && let Some(d) = std::env::var_os("G2BOOST_DATA_DIR")
+    {
         return PathBuf::from(d);
     }
     static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
@@ -457,11 +460,7 @@ pub fn save_backup(b: &Backup) -> std::io::Result<()> {
     if !safe_id(&b.tweak) {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "bad tweak id"));
     }
-    let file = backup_file(&b.tweak)?;
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(file, serde_json::to_string_pretty(b).expect("serializable"))
+    write_atomic(&backup_file(&b.tweak)?, serde_json::to_string_pretty(b).expect("serializable").as_bytes())
 }
 
 pub fn delete_backup(tweak: &str) {
@@ -484,16 +483,18 @@ pub fn unix_to_filetime(secs: u64) -> u64 {
     (secs + 11_644_473_600) * 10_000_000
 }
 
-/// Write `bytes` to `path` through `<path>.tmp` + rename (a crash never leaves half a file),
-/// creating the folder first. `rename` replaces the target on Windows.
+/// Write `path` whole ([`crate::safety::write_whole`]): every file the app keeps goes through here.
 pub fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)
+    crate::safety::write_whole(path, bytes, true, guard())
+}
+
+/// [`write_atomic`] that never replaces a file that is there (`AlreadyExists`).
+pub fn write_new(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    crate::safety::write_whole(path, bytes, false, guard())
+}
+
+fn guard() -> Option<fn(&std::path::Path) -> bool> {
+    crate::system::is_elevated().then_some(crate::safety::theirs)
 }
 
 pub fn now_unix() -> u64 {

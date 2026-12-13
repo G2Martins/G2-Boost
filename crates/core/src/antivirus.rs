@@ -445,10 +445,7 @@ fn log(action: &str) {
     all.push(LogLine { at: registry::now_unix(), action: action.to_string() });
     let skip = all.len().saturating_sub(20);
     all.drain(..skip);
-    if let Some(dir) = f.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(f, serde_json::to_string_pretty(&all).unwrap_or_default());
+    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
 }
 
 /// Add this exe to Defender's exclusions (admin, after the UI's confirmation). The rule is

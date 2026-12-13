@@ -2506,6 +2506,16 @@ pub fn run() {
         }
         return;
     }
+    // Any program of the user can set environment variables for the next start: an elevated webview
+    // must not take a browser folder, a profile or debugging flags from them.
+    if system::is_elevated() {
+        for (k, _) in std::env::vars_os() {
+            if k.to_string_lossy().to_ascii_uppercase().starts_with("WEBVIEW2_") {
+                // SAFETY: start of `run`, before Tauri or anything else starts a thread.
+                unsafe { std::env::remove_var(&k) };
+            }
+        }
+    }
     // "Sempre abrir como administrador": the UI asks (AppInfo.ask_admin → admin gate screen, then
     // `relaunch_elevated`), so the UAC prompt dims over G2 Boost's own explanation. The logon task
     // (`--tray`) never prompts; declining keeps this unelevated copy (no prompt loop).

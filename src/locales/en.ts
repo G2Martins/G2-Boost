@@ -2312,6 +2312,11 @@ export const en = {
     "A password-less account anyone can use on this PC. Keep it disabled.",
   "security.check.guest.ok": "Disabled",
   "security.check.guest.exposed": "Enabled",
+  "security.check.own_app.title": "G2 Boost folder",
+  "security.check.own_app.body":
+    "If another program could swap G2 Boost for a fake copy, that copy would open as administrator. Update G2 Boost and open it once as administrator: it closes the folder by itself. If this stays, reinstall it in Program Files.",
+  "security.check.own_app.ok": "Protected",
+  "security.check.own_app.exposed": "Open to other programs",
   "security.check.antivirus.title": "Antivirus",
   "security.check.antivirus.body":
     "Real-time protection registered with Windows. One on and up to date is enough.",

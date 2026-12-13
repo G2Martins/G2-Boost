@@ -469,10 +469,7 @@ pub fn remember(current: &[App]) {
     if n > 600 {
         snap.apps.drain(..n - 600);
     }
-    if let Some(d) = snapshot_file().parent() {
-        let _ = fs::create_dir_all(d);
-    }
-    let _ = fs::write(snapshot_file(), serde_json::to_string(&snap).unwrap_or_default());
+    let _ = registry::write_atomic(&snapshot_file(), serde_json::to_string(&snap).unwrap_or_default().as_bytes());
 }
 
 /// Apps seen before that are no longer installed. The file is user-writable: entries are only
@@ -490,7 +487,7 @@ pub fn forget(id: &str) {
         return;
     };
     snap.apps.retain(|a| a.id != id);
-    let _ = fs::write(snapshot_file(), serde_json::to_string(&snap).unwrap_or_default());
+    let _ = registry::write_atomic(&snapshot_file(), serde_json::to_string(&snap).unwrap_or_default().as_bytes());
     let _ = fs::remove_file(icon_file(id));
 }
 
@@ -1617,7 +1614,7 @@ fn save_undo(u: &UndoRecord) {
         && let Some(dir) = f.parent()
         && fs::create_dir_all(dir).is_ok()
     {
-        let _ = fs::write(f, serde_json::to_string_pretty(u).unwrap_or_default());
+        let _ = registry::write_atomic(&f, serde_json::to_string_pretty(u).unwrap_or_default().as_bytes());
     }
 }
 

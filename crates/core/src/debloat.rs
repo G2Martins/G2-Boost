@@ -216,10 +216,7 @@ fn log(run: &[Removed]) {
     if n > 200 {
         all.drain(..n - 200);
     }
-    if let Some(d) = log_file().parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let _ = std::fs::write(log_file(), serde_json::to_string(&all).unwrap_or_default());
+    let _ = registry::write_atomic(&log_file(), serde_json::to_string(&all).unwrap_or_default().as_bytes());
 }
 
 #[cfg(test)]

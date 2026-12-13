@@ -373,10 +373,7 @@ fn log(verb: &str, id: &str, o: &Outcome) {
     if n > 200 {
         all.drain(..n - 200);
     }
-    if let Some(d) = f.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let _ = std::fs::write(f, serde_json::to_string_pretty(&all).unwrap_or_default());
+    let _ = crate::registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
 }
 
 #[cfg(test)]

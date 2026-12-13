@@ -437,10 +437,7 @@ fn record_plan(o: &PlanOutcome) {
     let skip = all.len().saturating_sub(20);
     all.drain(..skip);
     let f = plan_history_file();
-    if let Some(dir) = f.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(f, serde_json::to_string_pretty(&all).unwrap_or_default());
+    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
 }
 
 /* ---------------- DISM (DismApi.dll) ---------------- */
@@ -818,10 +815,7 @@ fn record(o: &Outcome) {
         all.drain(..drop);
     }
     let f = history_file();
-    if let Some(dir) = f.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(f, serde_json::to_string_pretty(&all).unwrap_or_default());
+    let _ = registry::write_atomic(&f, serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
 }
 
 #[cfg(test)]

@@ -842,10 +842,7 @@ pub fn record_run(r: &RunRecord) {
         let drop = all.len() - HISTORY_MAX;
         all.drain(..drop);
     }
-    if let Some(dir) = history_file().parent() {
-        let _ = fs::create_dir_all(dir);
-    }
-    let _ = fs::write(history_file(), serde_json::to_string_pretty(&all).unwrap_or_default());
+    let _ = registry::write_atomic(&history_file(), serde_json::to_string_pretty(&all).unwrap_or_default().as_bytes());
 }
 
 #[cfg(test)]

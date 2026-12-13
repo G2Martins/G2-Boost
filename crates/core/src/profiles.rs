@@ -246,7 +246,7 @@ pub fn export_file(dir: &Path, p: &Profile) -> Result<PathBuf, ProfileError> {
     {
         return Err(ProfileError::BadFile);
     }
-    std::fs::write(&path, export_json(&p)).map_err(|e| ProfileError::Io(e.to_string()))?;
+    registry::write_atomic(&path, export_json(&p).as_bytes()).map_err(|e| ProfileError::Io(e.to_string()))?;
     Ok(path)
 }
 
@@ -494,8 +494,7 @@ pub fn log(new: Vec<HistoryEntry>) {
     let mut all = load_history();
     all.extend(new.into_iter().filter_map(clean_entry));
     cap(&mut all);
-    let _ = std::fs::create_dir_all(registry::data_dir());
-    let _ = std::fs::write(history_file(), serde_json::to_string(&all).unwrap_or_default());
+    let _ = registry::write_atomic(&history_file(), serde_json::to_string(&all).unwrap_or_default().as_bytes());
 }
 
 /* ---------------- restoration: what is still in place ---------------- */

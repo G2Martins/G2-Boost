@@ -44,18 +44,21 @@ async fn get(client: &reqwest::Client, url: &str, max: usize) -> Result<Vec<u8>,
     if !allowed(&url) {
         return Err("bad_url".into());
     }
-    let resp = client.get(url).send().await.map_err(|_| "offline".to_string())?;
+    let mut resp = client.get(url).send().await.map_err(|_| "offline".to_string())?;
     if !resp.status().is_success() {
         return Err(format!("http_{}", resp.status().as_u16()));
     }
     if resp.content_length().is_some_and(|n| n > max as u64) {
         return Err("too_big".into());
     }
-    let bytes = resp.bytes().await.map_err(|_| "offline".to_string())?;
-    if bytes.len() > max {
-        return Err("too_big".into());
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|_| "offline".to_string())? {
+        body.extend_from_slice(&chunk);
+        if body.len() > max {
+            return Err("too_big".into());
+        }
     }
-    Ok(bytes.to_vec())
+    Ok(body)
 }
 
 async fn latest(client: &reqwest::Client) -> Result<selfupdate::Release, String> {

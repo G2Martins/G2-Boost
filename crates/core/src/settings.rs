@@ -274,19 +274,13 @@ pub fn load() -> Settings {
 /// `settings.json.bad` before the next save replaces it, and every field that still parses is kept:
 /// only the broken ones fall back to their defaults (games, profiles and rules survive).
 fn load_from(path: &std::path::Path) -> Settings {
-    let bytes = match std::fs::read(path) {
-        Ok(b) => b,
-        Err(e) => {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                let _ = std::fs::copy(path, bad_copy(path)); // locked or unreadable: keep what we can
-            }
-            return Settings::default();
-        }
+    let Ok(bytes) = std::fs::read(path) else {
+        return Settings::default();
     };
     if let Ok(s) = serde_json::from_slice::<Settings>(&bytes) {
         return sanitize(s);
     }
-    let _ = std::fs::write(bad_copy(path), &bytes);
+    let _ = registry::write_atomic(&path.with_extension("json.bad"), &bytes);
     let Ok(serde_json::Value::Object(fields)) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
         return Settings::default();
     };
@@ -300,10 +294,6 @@ fn load_from(path: &std::path::Path) -> Settings {
         }
     }
     sanitize(serde_json::from_value(serde_json::Value::Object(good)).unwrap_or_default())
-}
-
-fn bad_copy(path: &std::path::Path) -> PathBuf {
-    path.with_extension("json.bad")
 }
 
 pub fn save(s: &Settings) -> std::io::Result<Settings> {

@@ -909,7 +909,8 @@ export type ExposureCheckId =
   | "sessions"
   | "persistence"
   | "guest"
-  | "antivirus";
+  | "antivirus"
+  | "own_app";
 export type ExposureCheck = {
   id: ExposureCheckId;
   state: "ok" | "exposed" | "unknown";

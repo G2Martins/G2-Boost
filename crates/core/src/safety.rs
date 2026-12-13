@@ -4,7 +4,7 @@
 //! handle, right before acting, that the path still names what was checked (TOCTOU).
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
@@ -15,7 +15,8 @@ use windows::Win32::Storage::FileSystem::{
     DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
     FILE_DISPOSITION_FLAG_POSIX_SEMANTICS, FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX, FILE_DISPOSITION_INFO_EX_FLAGS,
     FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FileDispositionInfo, FileDispositionInfoEx,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_READ,
+    FileDispositionInfo, FileDispositionInfoEx, FileRenameInfo, FileRenameInfoEx,
     GETFINALPATHNAMEBYHANDLE_FLAGS, GetFinalPathNameByHandleW, GetFullPathNameW, GetLongPathNameW, SetFileInformationByHandle,
     VOLUME_NAME_NT,
 };
@@ -182,6 +183,17 @@ fn full_path(p: &Path) -> Option<String> {
     fill(|buf| unsafe { GetFullPathNameW(PCWSTR(w.as_ptr()), Some(buf), None) })
 }
 
+/// [`full_path`] with short names (`PROGRA~1`) spelled out; links are not resolved.
+fn long_path(p: &Path) -> io::Result<String> {
+    let full = full_path(p).ok_or_else(io::Error::last_os_error)?;
+    if !full.contains('~') {
+        return Ok(full);
+    }
+    let w = wide(Path::new(&full));
+    // SAFETY: NUL-terminated input; the wrapper passes the buffer length.
+    fill(|buf| unsafe { GetLongPathNameW(PCWSTR(w.as_ptr()), Some(buf)) }).ok_or_else(io::Error::last_os_error)
+}
+
 /// `X:\…` exactly as Windows itself resolves it, with no stream name and no forward slash.
 fn plain(raw: &Path) -> bool {
     let s = raw.to_string_lossy();
@@ -233,13 +245,7 @@ pub(crate) fn pin(path: &Path) -> io::Result<Pinned> {
     let (file, md) = open_itself(path, FILE_READ_ATTRIBUTES.0)?;
     let dos = final_path(&file, GETFINALPATHNAMEBYHANDLE_FLAGS(0))?; // VOLUME_NAME_DOS
     let real = dos.strip_prefix(r"\\?\").unwrap_or(&dos).to_string();
-    let mut want = full_path(path).ok_or_else(io::Error::last_os_error)?;
-    if want.contains('~') {
-        let w = wide(Path::new(&want));
-        // SAFETY: NUL-terminated input; the wrapper passes the buffer length.
-        want = fill(|buf| unsafe { GetLongPathNameW(PCWSTR(w.as_ptr()), Some(buf)) }).ok_or_else(io::Error::last_os_error)?;
-    }
-    if !same_path(&want, &real) {
+    if !same_path(&long_path(path)?, &real) {
         return Err(io::Error::other("moved")); // reached through a junction, or swapped meanwhile
     }
     let nt = final_path(&file, VOLUME_NAME_NT)?.to_lowercase();
@@ -279,6 +285,87 @@ pub(crate) fn delete_open(f: &fs::File) -> io::Result<()> {
             .or_else(|_| SetFileInformationByHandle(h, FileDispositionInfo, (&raw const classic).cast(), size_of::<FILE_DISPOSITION_INFO>() as u32))
     }
     .map_err(io::Error::other)
+}
+
+/// Rename the file `f` is open on (with delete access) to `to`, a full path on the same volume.
+fn rename_open(f: &fs::File, to: &Path, replace: bool) -> io::Result<()> {
+    const REPLACE: u32 = 1;
+    const POSIX: u32 = 2; // a target another program has open with delete sharing is replaced too
+    let name: Vec<u16> = to.as_os_str().encode_wide().collect();
+    let head = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
+    let size = (head + (name.len() + 1) * 2).max(size_of::<FILE_RENAME_INFO>());
+    let mut buf = vec![0u64; size.div_ceil(8)]; // u64: the struct's alignment
+    let info = buf.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    let h = HANDLE(f.as_raw_handle());
+    // SAFETY: `buf` is aligned, zeroed and holds the header plus the NUL-terminated name; `h` is
+    // owned by `f`, alive for both calls.
+    unsafe {
+        (*info).FileNameLength = (name.len() * 2) as u32;
+        std::ptr::copy_nonoverlapping(name.as_ptr(), info.cast::<u8>().add(head).cast::<u16>(), name.len());
+        (*info).Anonymous.Flags = POSIX | if replace { REPLACE } else { 0 };
+        SetFileInformationByHandle(h, FileRenameInfoEx, info.cast(), size as u32).or_else(|e| {
+            if e.code() == windows::Win32::Foundation::ERROR_ALREADY_EXISTS.to_hresult() {
+                return Err(e);
+            }
+            (*info).Anonymous.Flags = 0;
+            (*info).Anonymous.ReplaceIfExists = replace; // FAT/exFAT: the classic call
+            SetFileInformationByHandle(h, FileRenameInfo, info.cast(), size as u32)
+        })
+    }
+    .map_err(|e| io::Error::from_raw_os_error(e.code().0 & 0xFFFF))
+}
+
+/// Write `path` whole: a new file next to it, renamed over it when complete (a crash never leaves
+/// half a file; a link with that name is replaced, not followed). `replace` false = an existing
+/// file is an `AlreadyExists` error.
+///
+/// `guard` ([`theirs`] in an elevated G2 Boost): our folders belong to the user, so any program of theirs can turn
+/// one into a junction and have an administrator write somewhere else. The open file tells where it
+/// really landed: only the folder its path names, or one where others hold full rights anyway (a
+/// data dir moved to another drive), is written. The open handle also keeps the folders above it
+/// from being renamed or swapped until the final rename, which goes to that real folder.
+pub(crate) fn write_whole(path: &Path, bytes: &[u8], replace: bool, guard: Option<fn(&Path) -> bool>) -> io::Result<()> {
+    static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(io::ErrorKind::InvalidInput.into());
+    };
+    fs::create_dir_all(dir)?;
+    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = dir.join(format!("{}.{}-{:x}-{n}.tmp", name.to_string_lossy(), std::process::id(), crate::registry::now_unix()));
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .access_mode(FILE_GENERIC_WRITE.0 | FILE_READ_ATTRIBUTES.0 | DELETE.0)
+        .share_mode(FILE_SHARE_READ.0)
+        .open(&tmp)?;
+    let mut put = || {
+        let real = match final_path(&f, GETFINALPATHNAMEBYHANDLE_FLAGS(0)) {
+            Ok(p) => PathBuf::from(p), // `\\?\` form
+            Err(e) if guard.is_some() => return Err(e),
+            Err(_) => tmp.clone(), // a volume driver that cannot tell
+        };
+        let home = real.parent().unwrap_or(dir);
+        if let Some(theirs) = guard
+            && !same_path(&long_path(dir)?, home.to_string_lossy().trim_start_matches(r"\\?\"))
+            && !theirs(home)
+        {
+            return Err(io::Error::other("moved"));
+        }
+        f.write_all(bytes)?;
+        rename_open(&f, &home.join(name), replace)
+    };
+    let done = put();
+    if done.is_err() {
+        let _ = delete_open(&f);
+    }
+    done
+}
+
+/// Others than SYSTEM and Administrators own the folder or may delete and replace anything in it: an
+/// administrator writing there gives nobody anything new.
+pub(crate) fn theirs(dir: &Path) -> bool {
+    const DELETE_CHILD_OR_TAKE: u32 = 0x40 | 0x4_0000 | 0x8_0000 | 0x1000_0000;
+    crate::antivirus::read_acl(dir).is_some_and(|(owner, aces)| crate::antivirus::grants_others(&owner, aces.as_deref(), DELETE_CHILD_OR_TAKE))
 }
 
 #[cfg(test)]
@@ -364,6 +451,34 @@ mod tests {
         assert_eq!(classify(r"C:\Windows\System32\").unwrap_err(), SafePathError::SystemCritical);
         assert_eq!(classify(r"c:\windows\temp\").unwrap().class(), PathClass::System);
         assert_eq!(classify(r"C:\").unwrap().class(), PathClass::Other);
+    }
+
+    /// 2026-12-13 audit: an elevated save followed a junction planted over the data dir.
+    #[test]
+    fn whole_file_writes_do_not_follow_a_junction_into_a_protected_folder() {
+        let dir = std::env::temp_dir().join(format!("g2boost-whole-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("victim")).unwrap();
+        crate::cleanup::tests::make_junction(&dir.join("data"), &dir.join("victim"));
+        let through = dir.join(r"data\settings.json");
+        let left = || fs::read_dir(dir.join("victim")).unwrap().count();
+        assert!(write_whole(&through, b"x", true, Some(|_| false)).is_err());
+        assert_eq!(left(), 0, "nothing written, not even the temp file");
+        // The folder belongs to others already (a data dir moved to another drive), or not elevated.
+        write_whole(&through, b"a", true, Some(theirs)).unwrap();
+        write_whole(&through, b"b", true, None).unwrap();
+        assert_eq!(fs::read(dir.join(r"victim\settings.json")).unwrap(), b"b");
+        // Without `replace` the file that is there wins; a plain folder passes the strict guard.
+        let plain = dir.join(r"victim\settings.json");
+        assert_eq!(write_whole(&plain, b"c", false, Some(|_| false)).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        // Replaced while another handle reads it (the UI and `--mcp` share these files).
+        let reader = fs::File::open(&plain).unwrap();
+        write_whole(&plain, b"d", true, Some(|_| false)).unwrap();
+        drop(reader);
+        assert_eq!(fs::read(&plain).unwrap(), b"d");
+        assert_eq!(left(), 1, "no temp file left behind");
+        fs::remove_dir(dir.join("data")).unwrap();
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

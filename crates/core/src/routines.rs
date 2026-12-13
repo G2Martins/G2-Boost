@@ -81,10 +81,7 @@ pub fn load_state() -> RoutineState {
 }
 
 pub fn save_state(s: &RoutineState) {
-    if let Some(dir) = state_file().parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(state_file(), serde_json::to_string(s).unwrap_or_default());
+    let _ = registry::write_atomic(&state_file(), serde_json::to_string(s).unwrap_or_default().as_bytes());
 }
 
 /* ---------------- game detection ---------------- */
