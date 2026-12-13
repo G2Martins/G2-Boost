@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use std::ptr::null_mut;
 use std::sync::OnceLock;
 
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::core::PCWSTR;
 
 use crate::registry::wide;
@@ -74,9 +74,10 @@ macro_rules! sym {
 impl Nvml {
     fn load() -> Option<Self> {
         let lib = wide("nvml.dll");
-        // SAFETY: well-known NVIDIA user-mode library; symbols resolved by name with the C ABI.
+        // SAFETY: NVIDIA's user-mode library, from System32 only (a PC without the driver would otherwise
+        // search PATH, which programs of the user can write); symbols resolved by name with the C ABI.
         unsafe {
-            let h = LoadLibraryW(PCWSTR(lib.as_ptr())).ok()?;
+            let h = LoadLibraryExW(PCWSTR(lib.as_ptr()), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
             let init: FnInit = sym!(h, "nvmlInit_v2", FnInit)?;
             let by_index: FnHandle = sym!(h, "nvmlDeviceGetHandleByIndex_v2", FnHandle)?;
             let temperature: FnDevSelU32 = sym!(h, "nvmlDeviceGetTemperature", FnDevSelU32)?;

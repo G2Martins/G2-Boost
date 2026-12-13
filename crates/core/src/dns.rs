@@ -20,7 +20,7 @@ use windows::Win32::NetworkManagement::IpHelper::{
 };
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Networking::WinSock::{AF_INET, AF_UNSPEC, SOCKADDR_IN, SOCKET_ADDRESS};
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::core::{GUID, PCWSTR, PWSTR};
 
 use crate::registry::wide;
@@ -251,7 +251,7 @@ fn dns_api() -> Option<&'static DnsApi> {
             let lib = wide("iphlpapi.dll");
             // SAFETY: system library; the symbols have the documented signatures above.
             unsafe {
-                let h = LoadLibraryW(PCWSTR(lib.as_ptr())).ok()?;
+                let h = LoadLibraryExW(PCWSTR(lib.as_ptr()), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
                 let get = GetProcAddress(h, windows::core::s!("GetInterfaceDnsSettings"))?;
                 let set = GetProcAddress(h, windows::core::s!("SetInterfaceDnsSettings"))?;
                 let free = GetProcAddress(h, windows::core::s!("FreeInterfaceDnsSettings"))?;
@@ -399,11 +399,7 @@ fn load_backup() -> Backup {
 }
 
 fn save_backup(b: &Backup) -> Result<(), DnsError> {
-    let file = backup_file()?;
-    if let Some(d) = file.parent() {
-        std::fs::create_dir_all(d)?;
-    }
-    std::fs::write(file, serde_json::to_string_pretty(b).unwrap_or_default())?;
+    crate::registry::write_atomic(&backup_file()?, serde_json::to_string_pretty(b).unwrap_or_default().as_bytes())?;
     Ok(())
 }
 

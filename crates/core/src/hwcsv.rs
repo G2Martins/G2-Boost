@@ -7,7 +7,6 @@
 //! (`=`, `+`, `-`, `@` at the start of a text cell) are neutralised before anything is written.
 //! The file name and folder are ours; nothing path-like comes from the caller.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -130,14 +129,12 @@ pub fn file_name(y: u16, mo: u16, d: u16, h: u16, mi: u16, s: u16) -> String {
 
 /// Create `name` in `dir` without overwriting: if it exists, `name (2).csv`, `name (3).csv`…
 pub fn save_in(dir: &Path, name: &str, text: &str) -> std::io::Result<PathBuf> {
+    dir.metadata()?; // the writer would create it: a report never invents its folder
     let (stem, ext) = name.rsplit_once('.').unwrap_or((name, "csv"));
     for n in 1..=99 {
         let path = if n == 1 { dir.join(name) } else { dir.join(format!("{stem} ({n}).{ext}")) };
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(mut f) => {
-                f.write_all(text.as_bytes())?;
-                return Ok(path);
-            }
+        match crate::registry::write_new(&path, text.as_bytes()) {
+            Ok(()) => return Ok(path),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e),
         }

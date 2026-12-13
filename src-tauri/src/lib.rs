@@ -426,7 +426,7 @@ async fn report_save() -> Result<String, String> {
         };
         let json = dir.join(format!("g2boost-{stamp}.json"));
         let body = serde_json::json!({ "generated_unix": g2boost_core::registry::now_unix(), "profile": profile, "winsat": sat, "tweaks": tweaks });
-        std::fs::write(&json, serde_json::to_string_pretty(&body).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        g2boost_core::registry::write_atomic(&json, serde_json::to_string_pretty(&body).map_err(|e| e.to_string())?.as_bytes()).map_err(|e| e.to_string())?;
         let mut txt = String::new();
         txt.push_str(&format!("G2 Boost report\nComputer: {}\nOS: {}\nCPU: {} ({} cores / {} threads)\nRAM: {:.1} GB\n", profile.computer, profile.os, profile.cpu, profile.cores_physical, profile.cores_logical, profile.ram_bytes as f64 / 1e9));
         for m in &profile.memory {
@@ -448,7 +448,7 @@ async fn report_save() -> Result<String, String> {
         for t in &tweaks {
             txt.push_str(&format!("tweak {}: {:?}\n", t.id, t.status));
         }
-        std::fs::write(dir.join(format!("g2boost-{stamp}.txt")), txt).map_err(|e| e.to_string())?;
+        g2boost_core::registry::write_atomic(&dir.join(format!("g2boost-{stamp}.txt")), txt.as_bytes()).map_err(|e| e.to_string())?;
         Ok(json)
     })
     .await

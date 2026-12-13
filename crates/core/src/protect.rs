@@ -201,7 +201,7 @@ pub(crate) fn migrate(from: &Path, to: &Path) {
     for rel in files {
         let _ = move_in(&from.join(&rel), &to.join(&rel));
     }
-    let _ = std::fs::write(mark, b"");
+    let _ = crate::registry::write_atomic(&mark, b"");
 }
 
 fn move_in(src: &Path, dst: &Path) -> Option<()> {
@@ -217,9 +217,9 @@ fn move_in(src: &Path, dst: &Path) -> Option<()> {
     }
     let mut bytes = Vec::new();
     f.read_to_end(&mut bytes).ok()?;
-    if !dst.exists() {
-        std::fs::create_dir_all(dst.parent()?).ok()?;
-        std::fs::write(dst, &bytes).ok()?;
+    match crate::registry::write_new(dst, &bytes) {
+        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return None,
+        _ => {}
     }
     let h = HANDLE(f.as_raw_handle());
     let mut buf = vec![0u16; 1024];

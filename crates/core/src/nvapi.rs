@@ -697,12 +697,8 @@ impl Backups {
     }
 
     fn save(&self) -> Result<(), GpuError> {
-        let path = Self::path();
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|_| GpuError::Io)?;
-        }
         let json = serde_json::to_string_pretty(self).map_err(|_| GpuError::Io)?;
-        std::fs::write(path, json).map_err(|_| GpuError::Io)
+        crate::registry::write_atomic(&Self::path(), json.as_bytes()).map_err(|_| GpuError::Io)
     }
 
     fn prev(&self, key: &str, drs: u32) -> Option<&BackupEntry> {

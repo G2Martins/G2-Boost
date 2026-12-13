@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::UI::Shell::{
     SHEmptyRecycleBinW, SHQUERYRBINFO, SHQueryRecycleBinW, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND,
 };
@@ -553,7 +553,7 @@ pub(crate) fn dns_flush() -> Result<(), String> {
     let lib = wide("dnsapi.dll");
     // SAFETY: well-known system DLL; the export has the documented-by-practice signature.
     unsafe {
-        let h = LoadLibraryW(PCWSTR(lib.as_ptr())).map_err(|e| e.message())?;
+        let h = LoadLibraryExW(PCWSTR(lib.as_ptr()), None, LOAD_LIBRARY_SEARCH_SYSTEM32).map_err(|e| e.message())?;
         let Some(f) = GetProcAddress(h, windows::core::s!("DnsFlushResolverCache")) else {
             return Err("DnsFlushResolverCache not found".into());
         };

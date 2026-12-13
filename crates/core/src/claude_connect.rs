@@ -185,23 +185,15 @@ pub fn status_file(path: &Path, client: Client, exe: &Path) -> (bool, bool) {
 /// Copy the original to the backup folder before touching it.
 fn backup(path: &Path) -> Result<(), ConnectError> {
     let dir = crate::registry::data_dir().join("claude-backups");
-    std::fs::create_dir_all(&dir).map_err(io)?;
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let parent = path.parent().and_then(Path::file_name).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let name = format!("{parent}-{stem}-{}.json", crate::registry::now_unix());
-    std::fs::copy(path, dir.join(name)).map_err(io)?;
-    Ok(())
+    crate::registry::write_atomic(&dir.join(name), &std::fs::read(path).map_err(io)?).map_err(io)
 }
 
-fn write_atomic(path: &Path, root: &Map<String, Value>) -> Result<(), ConnectError> {
+fn write_json(path: &Path, root: &Map<String, Value>) -> Result<(), ConnectError> {
     let text = serde_json::to_string_pretty(root).map_err(|e| ConnectError::Io(e.to_string()))?;
-    let tmp = path.with_extension("json.g2boost-tmp");
-    std::fs::write(&tmp, text + "\n").map_err(io)?;
-    // `rename` replaces the target on Windows (MoveFileExW + REPLACE_EXISTING).
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        io(e)
-    })
+    crate::registry::write_atomic(path, (text + "\n").as_bytes()).map_err(io)
 }
 
 /// Add (or repoint) our entry in one file. `create` = a missing file may be created (Desktop).
@@ -228,7 +220,7 @@ pub fn connect_file(path: &Path, client: Client, exe: &Path, create: bool) -> Re
     if existed {
         backup(path)?;
     }
-    write_atomic(path, &root)
+    write_json(path, &root)
 }
 
 /// Remove our entry from one file (nothing else). Missing file or entry = nothing to do.
@@ -243,7 +235,7 @@ pub fn disconnect_file(path: &Path, client: Client) -> Result<(), ConnectError> 
         s.shift_remove(NAME);
     }
     backup(path)?;
-    write_atomic(path, &root)
+    write_json(path, &root)
 }
 
 /// Every config of both clients found on this PC, with its state.

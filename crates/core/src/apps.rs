@@ -405,8 +405,7 @@ fn icon_file(id: &str) -> PathBuf {
 fn keep_icon(id: &str, png: &[u8]) {
     let f = icon_file(id);
     if !f.exists() && png.len() < 1 << 20 {
-        let _ = f.parent().map(fs::create_dir_all);
-        let _ = fs::write(f, png);
+        let _ = registry::write_atomic(&f, png);
     }
 }
 
@@ -1494,11 +1493,9 @@ fn backup_dir() -> std::io::Result<PathBuf> {
 /// Export `root\path` to a new backup file before it is deleted (also the undo source).
 fn save_key_backup(app_name: &str, root: Root, path: &str, n: u32) -> Option<PathBuf> {
     let tree = registry::export_tree(root, path).ok()?;
-    let dir = backup_dir().ok()?;
-    fs::create_dir_all(&dir).ok()?;
-    let file = dir.join(format!("{}-{n}.json", registry::now_unix()));
+    let file = backup_dir().ok()?.join(format!("{}-{n}.json", registry::now_unix()));
     let doc = KeyBackup { app: app_name.to_string(), root, path: path.to_string(), tree };
-    fs::write(&file, serde_json::to_string_pretty(&doc).ok()?).ok()?;
+    registry::write_atomic(&file, serde_json::to_string_pretty(&doc).ok()?.as_bytes()).ok()?;
     Some(file)
 }
 
@@ -1610,10 +1607,7 @@ fn undo_file() -> std::io::Result<PathBuf> {
 }
 
 fn save_undo(u: &UndoRecord) {
-    if let Ok(f) = undo_file()
-        && let Some(dir) = f.parent()
-        && fs::create_dir_all(dir).is_ok()
-    {
+    if let Ok(f) = undo_file() {
         let _ = registry::write_atomic(&f, serde_json::to_string_pretty(u).unwrap_or_default().as_bytes());
     }
 }

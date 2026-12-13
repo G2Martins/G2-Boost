@@ -80,19 +80,15 @@ pub fn recent_miss(appid: u32) -> bool {
 }
 
 pub fn remember_miss(appid: u32) {
-    let _ = std::fs::create_dir_all(cache_dir());
-    let _ = std::fs::write(miss_file(appid), b"");
+    let _ = crate::registry::write_atomic(&miss_file(appid), b"");
 }
 
-/// Keep a downloaded cover: checked again, written to a temp file, then renamed over the old one.
+/// Keep a downloaded cover: checked again, then written whole over the old one.
 pub fn store(appid: u32, bytes: &[u8]) -> std::io::Result<()> {
     if !is_image(bytes) {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "not an image"));
     }
-    std::fs::create_dir_all(cache_dir())?;
-    let tmp = cache_dir().join(format!("steam_{appid}.part"));
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, cache_file(appid))?;
+    crate::registry::write_atomic(&cache_file(appid), bytes)?;
     let _ = std::fs::remove_file(miss_file(appid));
     Ok(())
 }
@@ -211,7 +207,7 @@ mod tests {
         store(id, JPEG).unwrap();
         assert!(!recent_miss(id), "a stored cover clears the miss");
         assert_eq!(read_image(&cache_file(id)).as_deref(), Some(JPEG));
-        assert!(!cache_dir().join(format!("steam_{id}.part")).exists(), "temp file renamed");
+        assert!(std::fs::read_dir(cache_dir()).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".tmp")), "no temp file left");
         let _ = std::fs::remove_file(cache_file(id));
     }
 

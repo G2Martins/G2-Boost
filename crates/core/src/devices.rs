@@ -572,11 +572,7 @@ fn load_history() -> History {
 }
 
 fn save_history(h: &History) -> Result<(), DeviceError> {
-    let f = history_file();
-    if let Some(d) = f.parent() {
-        std::fs::create_dir_all(d)?;
-    }
-    std::fs::write(f, serde_json::to_string_pretty(h).unwrap_or_default())?;
+    crate::registry::write_atomic(&history_file(), serde_json::to_string_pretty(h).unwrap_or_default().as_bytes())?;
     Ok(())
 }
 
