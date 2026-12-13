@@ -615,6 +615,17 @@ export type Finding = {
   severity: FindingSeverity;
   kind: FindingKind;
   params: Record<string, string>;
+  /** What it is about (the monitor, the browser) and the person's answer, when there is one. */
+  subject?: string;
+  user_answer?: FindingAnswer;
+};
+export type FindingAnswer = {
+  id: string;
+  subject: string;
+  reply: "keep" | "later";
+  reason: string;
+  note: string;
+  at: number;
 };
 export type Tier = "integrated" | "entry" | "mainstream" | "high" | "enthusiast";
 export type GamingClass = {
@@ -1056,6 +1067,10 @@ export const backend = {
   winsatLast: () => call<WinSat>("winsat_last"),
   winsatStart: () => callOrThrow<void>("winsat_start"),
   reportSave: () => callOrThrow<string>("report_save"),
+  findingAnswer: (answer: FindingAnswer) =>
+    callOrThrow<FindingAnswer>("finding_answer", { answer }),
+  findingReopen: (id: string, subject: string) =>
+    callOrThrow<null>("finding_reopen", { id, subject }),
   advisorReport: () => call<AdvisorReport>("advisor_report"),
   aiContext: () => callOrThrow<unknown>("ai_context"),
   aiKeyStatus: () => call<Record<string, boolean>>("ai_key_status"),

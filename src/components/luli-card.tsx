@@ -64,7 +64,9 @@ export function LuliCard({
   useEffect(() => {
     if (wantsFindings) void loadReport();
   }, [wantsFindings, loadReport]);
-  const hits = (luli.report?.findings ?? []).filter((f) => findings.includes(f.id)).slice(0, 3);
+  const hits = (luli.report?.findings ?? [])
+    .filter((f) => findings.includes(f.id) && !f.user_answer)
+    .slice(0, 3);
   const noKey = luli.keys[luli.provider] === false;
   return (
     <Card

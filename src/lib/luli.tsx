@@ -42,6 +42,8 @@ import {
 import {
   type AdvisorReport,
   backend,
+  type Finding,
+  type FindingAnswer,
   inTauri,
   type LuliHistory,
   type LuliMemoryItem,
@@ -386,6 +388,28 @@ function useLuliState() {
     [report],
   );
 
+  /** The person's answer to a finding; `null` opens it again. */
+  const answerFinding = useCallback(
+    async (f: Finding, a: Pick<FindingAnswer, "reply" | "reason" | "note"> | null) => {
+      const subject = f.subject ?? "";
+      const saved = a
+        ? await backend.findingAnswer({ id: f.id, subject, at: 0, ...a })
+        : await backend.findingReopen(f.id, subject).then(() => undefined);
+      setReport(
+        (r) =>
+          r && {
+            ...r,
+            findings: r.findings.map((x) =>
+              x.id === f.id && (x.subject ?? "") === subject
+                ? { ...x, user_answer: saved ?? undefined }
+                : x,
+            ),
+          },
+      );
+    },
+    [],
+  );
+
   const switchProvider = useCallback(
     (p: Provider) => {
       newConversation();
@@ -689,6 +713,7 @@ function useLuliState() {
     allowWeb,
     report,
     loadReport,
+    answerFinding,
     history,
     convId,
     openConversation,
