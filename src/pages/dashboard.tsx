@@ -275,7 +275,9 @@ function Overview({ elevated }: { elevated: boolean }) {
               <div className="flex flex-wrap gap-1.5">
                 {pending.length > 0 ? (
                   <Badge tone="warning">
-                    {t("dash.pending.tweaks", { count: pending.length })}
+                    {t(pending.length === 1 ? "dash.pending.tweaks.one" : "dash.pending.tweaks", {
+                      count: pending.length,
+                    })}
                   </Badge>
                 ) : null}
                 {ramPct !== null && ramPct > 85 ? (

@@ -209,7 +209,7 @@ export function Finder() {
         <div
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}
-          className="pop-in absolute inset-x-0 top-full mx-auto mt-1.5 min-w-[min(34rem,90vw)] justify-self-center rounded-card border border-border-strong bg-surface p-1.5 shadow-2xl"
+          className="pop-in absolute top-full left-1/2 mt-1.5 w-[min(34rem,90vw)] [transform:translateX(-50%)] rounded-card border border-border-strong bg-surface p-1.5 shadow-2xl"
         >
           <div
             id="finder-list"

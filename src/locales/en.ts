@@ -5004,4 +5004,6 @@ export const en = {
   "boost.blocked.settings": "Open in Windows Settings",
   "boost.blocked.remove_widgets": "Remove the Widgets app",
   "debloat.app.kind.widgets": "Widgets",
+  "dash.pending.tweaks.one": "Pending: 1 recommended tweak off",
+  "insight.safety.on.one": "point to go back to",
 } as const satisfies Record<keyof typeof ptBR, string>;

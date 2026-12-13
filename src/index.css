@@ -1413,6 +1413,24 @@
   }
 }
 
+/* Painel: o ponto da resposta de agora na régua da internet. */
+.net-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 999px;
+  background: hsl(var(--foreground));
+  box-shadow:
+    0 0 0 3px hsl(var(--background)),
+    0 0 0 4px hsl(var(--foreground) / 0.35);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .net-dot {
+    animation: check-pop 420ms var(--ease-out-expo);
+  }
+}
 /* Painel: a capa do jogo vira a luz do card. */
 .play-art {
   position: absolute;

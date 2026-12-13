@@ -5028,4 +5028,6 @@ export const ptBR = {
   "boost.blocked.settings": "Abrir nas Configurações do Windows",
   "boost.blocked.remove_widgets": "Remover o app Widgets",
   "debloat.app.kind.widgets": "Widgets",
+  "dash.pending.tweaks.one": "Pendente: 1 ajuste recomendado desligado",
+  "insight.safety.on.one": "ponto para voltar atrás",
 } as const;

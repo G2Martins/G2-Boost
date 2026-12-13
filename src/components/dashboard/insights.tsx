@@ -211,6 +211,13 @@ export function HeavyTile({
 }
 
 const PINGS = 24;
+/** Position on the scale below: 0 to 30 ms, 30 to 80 ms, then up to 150 ms. */
+const place = (ms: number) =>
+  ms <= 30
+    ? (ms / 30) * 45
+    : ms <= 80
+      ? 45 + ((ms - 30) / 50) * 30
+      : Math.min(98, 75 + ((ms - 80) / 70) * 25);
 
 export function NetTile({ index }: { index: number }) {
   const { t } = useI18n();
@@ -233,7 +240,6 @@ export function NetTile({ index }: { index: number }) {
   const seen = pings.filter((p): p is number => p !== null);
   const now = pings.at(-1);
   const avg = seen.length ? seen.reduce((s, p) => s + p, 0) / seen.length : null;
-  const max = Math.max(30, ...seen);
   const state: I18nKey =
     pings.length > 0 && now === null
       ? "insight.net.lost"
@@ -262,29 +268,29 @@ export function NetTile({ index }: { index: number }) {
           {pings.length > 0 ? t(state) : t("dash.monitor.waiting")}
         </span>
       </p>
-      {/* One bar per answer, newest on the right; a lost one is a full red bar. */}
-      <div aria-hidden className="mt-auto flex h-14 items-end gap-[3px]">
-        {Array.from({ length: PINGS }, (_, i) => pings[i - (PINGS - pings.length)]).map((p, i) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed slots, only their height changes
-            key={i}
-            className={cn(
-              "col flex-1",
-              p === undefined
-                ? "tone-neutral opacity-15"
-                : p === null
-                  ? "tone-danger"
-                  : p > 80
-                    ? "tone-warning"
-                    : "tone-accent",
-            )}
-            style={
-              {
-                "--v": p === undefined ? 0.06 : p === null ? 1 : Math.max(0.08, p / max),
-              } as React.CSSProperties
-            }
-          />
-        ))}
+      {/* The scale a player feels: the dot is now, the faint marks are the last two minutes. */}
+      <div aria-hidden className="mt-auto pb-1">
+        <div className="relative flex h-2 gap-0.5">
+          <span className="w-[45%] rounded-l-full bg-success/30" />
+          <span className="w-[30%] bg-warning/30" />
+          <span className="flex-1 rounded-r-full bg-destructive/30" />
+          {seen.map((p, i) => (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: marks without identity
+              key={i}
+              className="absolute -top-1 h-4 w-px bg-foreground/25"
+              style={{ left: `${place(p)}%` }}
+            />
+          ))}
+          {now ? (
+            <span className="net-dot" key={pings.length} style={{ left: `${place(now)}%` }} />
+          ) : null}
+        </div>
+        <div className="num mt-2 flex text-[10px] text-muted-foreground">
+          <span className="w-[45%]">0</span>
+          <span className="w-[30%]">30 ms</span>
+          <span>80 ms</span>
+        </div>
       </div>
     </Tile>
   );
@@ -477,7 +483,7 @@ export function SafetyTile({
       index={index}
       className="lg:col-span-3"
       right={
-        off ? (
+        off || restore?.count === 0 ? (
           <ShieldOff className="size-4 text-warning" />
         ) : (
           <ShieldCheck className="size-4 text-success" />
@@ -495,7 +501,13 @@ export function SafetyTile({
           <span className="num font-display text-3xl font-semibold">—</span>
         )}
         <span className="text-xs text-muted-foreground">
-          {t(off ? "insight.safety.off" : "insight.safety.on")}
+          {t(
+            off
+              ? "insight.safety.off"
+              : restore?.count === 1
+                ? "insight.safety.on.one"
+                : "insight.safety.on",
+          )}
         </span>
       </p>
       <div className="mt-auto flex flex-wrap items-center gap-2">

@@ -450,7 +450,7 @@ function OwnerRow({
         <span aria-hidden className={cn("meter", on > 0 ? "tone-accent" : "tone-neutral")}>
           <span style={{ "--v": bytes / max } as React.CSSProperties} />
         </span>
-        <span className="num text-right text-xs font-semibold">
+        <span className="num w-20 text-right text-xs font-semibold">
           {bytes > 0 ? formatBytes(bytes, locale) : t("apps.group.items", { n: r.items.length })}
         </span>
         <Button
