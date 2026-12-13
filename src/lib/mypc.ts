@@ -50,3 +50,7 @@ export function weakest(sat: WinSat | null): ScoreId | null {
   const [low, next] = [known[0], known.at(-1)];
   return low && next && low.v < next.v ? low.id : null;
 }
+
+/** The slot as printed on the board, without what every slot repeats: `Controller0-ChannelA-DIMM1` is `A-DIMM1`. */
+export const slotName = (s: string) =>
+  s.replace(/^controller\d+[-_ ]*/i, "").replace(/^channel[-_ ]*/i, "") || s;

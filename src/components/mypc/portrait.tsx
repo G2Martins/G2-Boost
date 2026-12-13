@@ -19,7 +19,7 @@ import type {
 } from "@/lib/backend";
 import { chipName } from "@/lib/hw";
 import { type I18nKey, useI18n } from "@/lib/i18n";
-import { findingsOf, limitOf } from "@/lib/mypc";
+import { findingsOf, limitOf, slotName } from "@/lib/mypc";
 import { cn, formatBytes } from "@/lib/utils";
 
 const GB = 1024 ** 3;
@@ -349,8 +349,11 @@ function Slot({ m, index }: { m: MemoryModule; index: number }) {
   const maker = `${m.manufacturer} ${m.part_number}`.trim();
   return (
     <li className="flex items-center gap-3">
-      <span className="w-16 shrink-0 truncate font-mono text-[10px] text-muted-foreground">
-        {m.slot || m.bank}
+      <span
+        title={m.slot || m.bank}
+        className="w-16 shrink-0 truncate font-mono text-[10px] text-muted-foreground"
+      >
+        {slotName(m.slot || m.bank)}
       </span>
       <div className="stick" data-empty={!full || undefined} style={rise(index)}>
         {full ? (

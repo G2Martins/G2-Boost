@@ -4980,9 +4980,9 @@ export const ptBR = {
   "apps.sweep.confirm.go": "Limpar",
   "apps.sweep.done.lead": "Foi para a Lixeira",
   "apps.sweep.done.body":
-    "{n} itens removidos. O espaço volta de vez quando a Lixeira for esvaziada.",
+    "{n} itens removidos. O espaço volta de vez quando a Lixeira for esvaziada, e aí não dá mais para desfazer.",
   "apps.sweep.done.body.one":
-    "1 item removido. O espaço volta de vez quando a Lixeira for esvaziada.",
+    "1 item removido. O espaço volta de vez quando a Lixeira for esvaziada, e aí não dá mais para desfazer.",
   "apps.sweep.empty_bin": "Esvaziar a Lixeira",
   "apps.sweep.ready": "Pode limpar",
   "apps.sweep.ready.hint": "O app saiu e só ele usava isto.",

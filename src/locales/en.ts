@@ -4956,9 +4956,9 @@ export const en = {
   "apps.sweep.confirm.go": "Clean",
   "apps.sweep.done.lead": "Moved to the Recycle Bin",
   "apps.sweep.done.body":
-    "{n} items removed. The space comes back for good once the Recycle Bin is emptied.",
+    "{n} items removed. The space comes back for good once the Recycle Bin is emptied, and then there is no undo.",
   "apps.sweep.done.body.one":
-    "1 item removed. The space comes back for good once the Recycle Bin is emptied.",
+    "1 item removed. The space comes back for good once the Recycle Bin is emptied, and then there is no undo.",
   "apps.sweep.empty_bin": "Empty the Recycle Bin",
   "apps.sweep.ready": "Safe to clean",
   "apps.sweep.ready.hint": "The app is gone and nothing else used this.",

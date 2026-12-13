@@ -1,7 +1,7 @@
 // The portrait of "Meu PC": which limit gets the sentence, and which score is the weakest link.
 import { expect, test } from "bun:test";
 import type { AdvisorReport, WinSat } from "../src/lib/backend";
-import { findingsOf, limitOf, weakest } from "../src/lib/mypc";
+import { findingsOf, limitOf, weakest, slotName } from "../src/lib/mypc";
 
 const report = (ids: string[], likely: "cpu" | "gpu" | null = "gpu"): AdvisorReport => ({
   findings: ids.map((id) => ({ id, severity: "warn", kind: "free_fix", params: {} })),
@@ -43,4 +43,11 @@ test("the weakest link is the lowest score, and there is none when all are equal
   expect(weakest(sat(null, 7.9))).toBe("disk");
   expect(weakest(sat(9, 9))).toBeNull();
   expect(weakest(null)).toBeNull();
+});
+
+test("memory slots keep the part that tells them apart", () => {
+  expect(slotName("Controller0-ChannelA-DIMM1")).toBe("A-DIMM1");
+  expect(slotName("Controller0-ChannelB")).toBe("B");
+  expect(slotName("DIMM_A2")).toBe("DIMM_A2");
+  expect(slotName("Channel")).toBe("Channel");
 });
