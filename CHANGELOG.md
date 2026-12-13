@@ -5,6 +5,7 @@
 ### Corrigido
 - **Limpeza de sobras parava com "Você precisa de permissão de Administradores"** quando um programa aberto usava uma das pastas. Agora essa pasta fica, o resto sai, e a tela diz qual programa fechar. Vale também para a Lixeira do mapa do disco e para os duplicados.
 - **Desfazer** é gravado antes de a remoção começar: fechar o app no meio não perde mais o caminho de volta.
+- **Chave do Claude boa aparecia como "Chave inválida"** ao clicar em Testar, em Conexões: faltava um cabeçalho que a Anthropic exige.
 - **Duplicados:** arquivo que não saiu por estar em uso continua na lista, e a tela avisa.
 
 ## 0.12.0 (2026-12-13): sobras de verdade, tema claro e busca de qualquer função

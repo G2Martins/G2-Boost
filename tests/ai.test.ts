@@ -4,6 +4,7 @@ import {
   type Answer,
   chatModels,
   checkState,
+  listHeaders,
   DEFAULT_MODELS,
   errorDetail,
   extractActions,
@@ -285,6 +286,15 @@ test("provider check: chat models only, valid ids, error states", () => {
   expect(checkState("openai", new HttpError(404, "x"), true)).toBe("error");
   expect(checkState("openai", new TypeError("error sending request"), true)).toBe("offline");
   expect(checkState("openai", new Error("refusal"))).toBeNull();
+});
+
+test("testing a good Claude key is not refused for coming from a webview", () => {
+  expect(listHeaders("anthropic", "k")["anthropic-dangerous-direct-browser-access"]).toBe("true");
+  expect(listHeaders("openai", "k")).toEqual({ Authorization: "Bearer k" });
+  const cors = "CORS requests must set 'anthropic-dangerous-direct-browser-access' header";
+  expect(checkState("anthropic", new HttpError(401, cors), true)).toBe("error");
+  expect(checkState("anthropic", new HttpError(401, cors))).toBeNull();
+  expect(checkState("anthropic", new HttpError(401, "invalid x-api-key"), true)).toBe("invalid");
 });
 
 test("a Claude key for the whole organization asks for the workspace, not for a new key", () => {

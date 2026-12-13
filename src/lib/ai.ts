@@ -362,6 +362,10 @@ export function checkState(provider: Provider, e: unknown, listing = false): Che
     if (msg.includes("anthropic-workspace-id")) return "workspace";
     if (/credit balance/i.test(msg)) return "quota";
   }
+  // Claude checks the key first: a refusal about CORS is about the request, or the organization's
+  // settings, never about the key.
+  if (provider === "anthropic" && status === 401 && e instanceof Error && /^CORS /.test(e.message))
+    return listing ? "error" : null;
   // Gemini answers 400 (API_KEY_INVALID) to a bad key; on a question 400 can be anything else.
   if (status === 401 || status === 403 || (listing && provider === "gemini" && status === 400))
     return "invalid";
@@ -378,20 +382,30 @@ export function errorDetail(body: unknown): string | undefined {
   return msg.replace(/\s+/g, " ").trim().slice(0, 300) || undefined;
 }
 
+/**
+ * What the model list asks for. The HTTP plugin sends the page's Origin, so Claude takes the
+ * request for a browser's and refuses a good key without the direct-access header (the SDK adds
+ * it to the questions by itself).
+ */
+export function listHeaders(provider: Provider, k: string): Record<string, string> {
+  if (provider === "anthropic")
+    return {
+      "x-api-key": k,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+      ...workspaceHeader(),
+    };
+  return provider === "gemini" ? { "x-goog-api-key": k } : { Authorization: `Bearer ${k}` };
+}
+
 /** List the provider's models with the stored key: the "Testar" button. Never throws. */
 export async function testProvider(provider: Provider): Promise<ProviderCheck> {
   const at = Date.now();
   try {
     const k = await key(provider);
-    const headers: Record<string, string> =
-      provider === "anthropic"
-        ? { "x-api-key": k, "anthropic-version": "2023-06-01", ...workspaceHeader() }
-        : provider === "gemini"
-          ? { "x-goog-api-key": k }
-          : { Authorization: `Bearer ${k}` };
     const res = await tauriFetch(MODELS_URL[provider], {
       method: "GET",
-      headers,
+      headers: listHeaders(provider, k),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {

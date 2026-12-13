@@ -25,6 +25,8 @@ Um card por provedor (Claude, ChatGPT, Gemini, NVIDIA): logo real (`BrandIcon`),
 
 **Chave do Claude com escopo Organização (2026-12).** O Console passou a criar chaves em `platform.claude.com/keys/api-keys` com um campo Escopo: um espaço de trabalho ou a organização inteira. A chave de organização recusa todo pedido sem o cabeçalho `anthropic-workspace-id` (HTTP 400), inclusive a lista de modelos. O card mostra dois caminhos: criar outra chave com Escopo = Default (recomendado) ou colar o `wrkspc_…` da página de espaços de trabalho. O id fica em `localStorage` (`g2boost.ai.workspace.anthropic`; não é segredo), validado por `validWorkspace` antes de virar cabeçalho, e some ao trocar a chave.
 
+**Teste da chave do Claude × CORS (2026-12-13).** O plugin HTTP manda o `Origin` da página, e a Anthropic responde 401 "CORS requests must set 'anthropic-dangerous-direct-browser-access' header" a uma chave boa. `listHeaders` manda o cabeçalho (o SDK já faz isso nas perguntas). A chave é conferida antes do CORS: 401 que começa com `CORS` nunca vira "Chave inválida".
+
 **Chave colada no card errado** (`keyProblem`, pelo prefixo) e chave de administrador (`sk-ant-admin…`) são recusadas antes de ir para o Cofre. Prefixo desconhecido passa: os formatos mudam.
 
 - **Testar não gasta token:** lista os modelos. URLs `GET` exatas na allowlist do `tauri-plugin-http` (`capabilities/default.json`): `https://api.anthropic.com/v1/models` (`x-api-key` + `anthropic-version`), `https://api.openai.com/v1/models`, `https://generativelanguage.googleapis.com/v1beta/models` (`x-goog-api-key`), `https://integrate.api.nvidia.com/v1/models`. Sem query string (primeira página de cada API basta para o seletor).
