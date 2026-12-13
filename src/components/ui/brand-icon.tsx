@@ -50,6 +50,7 @@ export function BrandIcon({
     return (
       <span
         aria-hidden
+        data-brand={key}
         className={cn("inline-block shrink-0 bg-foreground", className ?? "size-5")}
         style={{ mask: `url("${url}") center / contain no-repeat` }}
       />

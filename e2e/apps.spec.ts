@@ -5,7 +5,7 @@ test("uninstaller renders both tabs without a backend", async ({ page }) => {
   await open(page, "apps", t["apps.title"], "installed");
   await expect(page.getByText(t["apps.pick.title"])).toBeVisible();
   await page.getByRole("tab", { name: t["apps.tab.orphans"] }).click();
-  await expect(page.getByRole("button", { name: t["apps.orphans.scan"] })).toBeDisabled();
+  await expect(page.getByRole("button", { name: t["clean.analyze"] })).toBeDisabled();
 });
 
 test("updates tab renders both sections without a backend", async ({ page }) => {

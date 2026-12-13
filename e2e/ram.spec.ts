@@ -38,18 +38,6 @@ async function fakeBackend(page: Page, route: string, tab: string) {
         protected: false,
         exe: "C:\\Apps\\Discord\\Discord.exe",
       };
-      const leftover = (id: number, path: string, bytes: number, icon?: string) => ({
-        id,
-        kind: "folder",
-        path,
-        bytes,
-        confidence: "high",
-        reason: "unowned",
-        needs_admin: false,
-        precious: false,
-        idle_days: 400,
-        icon,
-      });
       const callbacks = new Map<number, (e: unknown) => void>();
       let next = 1;
       const log: Log = [];
@@ -129,12 +117,6 @@ async function fakeBackend(page: Page, route: string, tab: string) {
               };
             case "procs_list":
               return [];
-            case "apps_leftovers":
-              return [
-                leftover(0, "C:\\Users\\T\\AppData\\Roaming\\Foo Tool", 300 * MB, "C:\\x\\foo.exe"),
-                leftover(1, "D:\\Games\\Bar Game", 2 * GB),
-                leftover(2, "C:\\ProgramData\\Foo Tool", 100 * MB),
-              ];
             default:
               return null;
           }
@@ -192,27 +174,6 @@ test("startup items show their program and what it uses now", async ({ page }) =
   await expect(page.getByText("1 programa abre com o Windows e ocupa 700 MB agora")).toBeVisible();
   await expect(item.locator("[data-icon-fallback]")).toBeVisible();
   await expect(page.getByRole("heading", { name: t["ram.heavy.title"] })).toBeVisible();
-});
-
-test("every-drive sweep: folders grouped by name, icon fallback, select a whole group", async ({
-  page,
-}) => {
-  await fakeBackend(page, "apps", "unowned");
-  await open(page, "apps", t["apps.title"]);
-  const foo = page.getByRole("checkbox", { name: "Selecionar tudo de Foo Tool" });
-  await expect(foo).toBeChecked();
-  // The folder's own program was asked for its icon; none came back, so the tile stands in.
-  await expect(page.locator("[data-icon-fallback]").first()).toBeVisible();
-  expect((await calls(page)).some(([c, a]) => c === "exe_icon" && a?.path === "C:\\x\\foo.exe")).toBe(true);
-  await expect(page.getByText("2 itens · 400 MB")).toBeVisible();
-  await expect(page.getByText("3 itens · 2,4 GB")).toBeVisible();
-  await expect(page.getByText("3 selecionados · 2,4 GB")).toBeVisible();
-  await foo.uncheck();
-  await expect(page.getByText("1 selecionados · 2 GB")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "C:\\ProgramData\\Foo Tool" })).not.toBeChecked();
-  await page.getByRole("checkbox", { name: "C:\\ProgramData\\Foo Tool" }).check();
-  await expect(foo).not.toBeChecked();
-  expect(await foo.evaluate((e) => (e as HTMLInputElement).indeterminate)).toBe(true);
 });
 
 test.describe("RAM tab with reduced motion", () => {

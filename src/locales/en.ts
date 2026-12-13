@@ -1703,22 +1703,9 @@ export const en = {
   "apps.removed": "{files} items in the Recycle Bin ({size}), {keys} keys/services removed.",
   "apps.removed_failed": "{n} could not be removed.",
   "apps.removed_admin": "{n} need administrator mode.",
-  "apps.orphans.title": "Leftovers of removed apps",
-  "apps.orphans.help":
-    "Apps G2 Boost saw installed that are gone now (uninstalled elsewhere). Looks for what they left.",
-  "apps.orphans.scan": "Find leftovers",
-  "apps.unowned.title": "Folders nobody owns, on every drive",
-  "apps.unowned.body":
-    "Looks through AppData, ProgramData, Program Files, game folders on other drives and Steam libraries for what no installed app uses.",
-  "apps.unowned.help":
-    "A folder only shows up when no installed app matches it by name, publisher or install folder, no open program or service runs from it, and nothing changed in it for at least 90 days. Folders with programs inside get low confidence and are not ticked. Everything goes to the Recycle Bin and can be undone.",
-  "apps.unowned.scan": "Search every drive",
   "apps.idle": "untouched for {n} days",
   "apps.reason.unowned": "No installed app uses this folder",
   "apps.reason.steam_orphan": "Steam game uninstalled, files stayed",
-  "apps.orphans.none": "No leftovers from removed apps.",
-  "apps.orphans.start": "Click Find leftovers.",
-  "apps.orphans.items": "{n} items",
   "apps.error.protected":
     "Protected app: essential component, security, this app or marked by you.",
   "apps.error.blocked":
@@ -4953,4 +4940,41 @@ export const en = {
   "theme.system": "Same as Windows",
   "theme.to.dark": "Switch to the dark theme",
   "theme.to.light": "Switch to the light theme",
+  "apps.sweep.name": "App leftovers",
+  "apps.sweep.idle": "What did removed apps leave behind?",
+  "apps.sweep.idle.body":
+    "The analysis brings everything into one list: folders, registry keys and shortcuts of apps that are gone, and folders no app uses, on every drive. Nothing is deleted until you confirm.",
+  "apps.sweep.help":
+    "Only what no installed app uses gets in. An update does not count as a removal. Files and folders go to the Recycle Bin and registry keys are copied first.",
+  "apps.sweep.lead": "Ready to go",
+  "apps.sweep.count": "{n} of {total} items selected, from {apps} sources",
+  "apps.sweep.none.lead": "Analysis finished",
+  "apps.sweep.none": "No leftovers on this PC",
+  "apps.sweep.go": "Clean everything",
+  "apps.sweep.go_some": "Clean {n} items",
+  "apps.sweep.go_some.one": "Clean 1 item",
+  "apps.sweep.running": "Moving to the Recycle Bin",
+  "apps.sweep.confirm": "Clean {n} items ({size})?",
+  "apps.sweep.confirm.one": "Clean 1 item ({size})?",
+  "apps.sweep.confirm.go": "Clean",
+  "apps.sweep.done.lead": "Moved to the Recycle Bin",
+  "apps.sweep.done.body":
+    "{n} items removed. The space comes back for good once the Recycle Bin is emptied.",
+  "apps.sweep.done.body.one":
+    "1 item removed. The space comes back for good once the Recycle Bin is emptied.",
+  "apps.sweep.empty_bin": "Empty the Recycle Bin",
+  "apps.sweep.ready": "Safe to clean",
+  "apps.sweep.ready.hint": "The app is gone and nothing else used this.",
+  "apps.sweep.check": "Check first",
+  "apps.sweep.check.hint":
+    "It may hold saved games, profiles or a program with no installer. It starts unselected: tick only what you recognise.",
+  "apps.sweep.all_picked": "Select all",
+  "apps.sweep.none_picked": "Clear selection",
+  "apps.sweep.from_app": "removed app",
+  "apps.sweep.no_owner": "no app uses it",
+  "apps.sweep.details": "See the items of {name}",
+  "cleanup.cat.app_leftovers": "Leftovers of removed apps",
+  "apps.group.items": "{n} items",
+  "find.leftovers": "Clean what removed apps left",
+  "find.leftovers.kw": "orphan folders uninstalled appdata registry junk delete everything",
 } as const satisfies Record<keyof typeof ptBR, string>;

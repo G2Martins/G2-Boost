@@ -229,6 +229,7 @@ export function SmartView({
             </div>
           ) : (
             <Analyzing
+              onStop={() => void backend.smartCancel()}
               sources={sources}
               found={found}
               since={startedAt}
@@ -532,13 +533,19 @@ function Legend({
 
 /* ---------------- analysis: every source, live ---------------- */
 
-function Analyzing({
+export function Analyzing({
+  only,
+  onStop,
   sources,
   found,
   since,
   elevated,
   nameOf,
 }: {
+  /** Just these sources (the leftovers screen has two of them). */
+  only?: CleanSource[];
+  /** Absent = this analysis cannot be stopped half-way. */
+  onStop?: () => void;
   sources: Partial<Record<CleanSource, SourceEvent>>;
   found: number;
   since: number;
@@ -548,6 +555,7 @@ function Analyzing({
   const { t, locale } = useI18n();
   useTick();
   const [stopping, setStopping] = useState(false);
+  const steps = SOURCES.filter((s) => !only || only.includes(s.id));
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,15rem)_1fr]">
       <div className="flex flex-col gap-3">
@@ -565,22 +573,24 @@ function Analyzing({
           className="num font-display text-4xl font-semibold tracking-tight"
         />
         <span className="text-xs text-muted-foreground">{t("clean.analyzing.found")}</span>
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          disabled={stopping}
-          onClick={() => {
-            setStopping(true);
-            void backend.smartCancel();
-          }}
-        >
-          <Square className="size-3.5" />
-          {t(stopping ? "cleanup.live.stopping" : "cleanup.live.stop")}
-        </Button>
+        {onStop ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            disabled={stopping}
+            onClick={() => {
+              setStopping(true);
+              onStop();
+            }}
+          >
+            <Square className="size-3.5" />
+            {t(stopping ? "cleanup.live.stopping" : "cleanup.live.stop")}
+          </Button>
+        ) : null}
       </div>
       <ol className="flex flex-col" aria-label={t("clean.sources")}>
-        {SOURCES.map((s, i) => {
+        {steps.map((s, i) => {
           const e = sources[s.id];
           const state = e?.state ?? "pending";
           const note =
@@ -591,7 +601,7 @@ function Analyzing({
                 : t(`clean.source.${s.id}.hint` as I18nKey);
           return (
             <li key={s.id} className="relative flex gap-3 pb-3 last:pb-0">
-              {i < SOURCES.length - 1 ? (
+              {i < steps.length - 1 ? (
                 <span
                   aria-hidden
                   className={cn(

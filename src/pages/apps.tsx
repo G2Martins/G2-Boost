@@ -1,10 +1,4 @@
 import {
-  Cog,
-  Database,
-  File as FileIcon,
-  Folder,
-  HardDrive,
-  Link2,
   Lock,
   PackageX,
   RefreshCw,
@@ -15,13 +9,20 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { InstallTab } from "@/components/apps/install-tab";
+import {
+  AppIcon,
+  appsError,
+  LeftoverGroupRow,
+  SWEEP_ID,
+  undoLast,
+} from "@/components/apps/leftovers-kit";
+import { LeftoversTab } from "@/components/apps/leftovers-tab";
 import { UpdatesTab } from "@/components/apps/updates-tab";
-import { AdminBadge, useErrorText } from "@/components/elevate-button";
+import { useErrorText } from "@/components/elevate-button";
 import { LuliCard } from "@/components/luli-card";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
-import { ExeIcon, IconTile, useIcon } from "@/components/ui/exe-icon";
 import {
   Badge,
   Button,
@@ -43,42 +44,28 @@ import {
   inTauri,
   type Leftover,
   type LeftoverOutcome,
-  type OrphanApp,
   type UndoRecord,
 } from "@/lib/backend";
 import { takeStartTab } from "@/lib/boot";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { sizeText, usePageData } from "@/lib/luli";
 import { APPS_REMOVED, onDrop, onOpenOrphans, takeDrop, takeOpenOrphans } from "@/lib/nav";
-import { groupLeftovers, type LeftoverGroup, staleBigApps } from "@/lib/ram-apps";
+import { groupLeftovers, staleBigApps } from "@/lib/ram-apps";
 import { cn, formatBytes } from "@/lib/utils";
-
-const KIND_ICON = {
-  folder: Folder,
-  file: FileIcon,
-  shortcut: Link2,
-  registry: Database,
-  service: Cog,
-} as const;
-
-const CONF_TONE = { high: "success", medium: "warning", low: "neutral" } as const;
-/** The core's placeholder id for the folder-first sweep (`apps::SWEEP_ID`). */
-const SWEEP_ID = "sweep:unowned";
 
 export function AppsPage() {
   const { t } = useI18n();
-  const [autoScan, setAutoScan] = useState(() => takeOpenOrphans());
   const [drop, setDrop] = useState<string | null>(() => takeDrop());
   // An installed app handed over by the Install tab: the Installed tab selects it.
   const [focus, setFocus] = useState<string | null>(null);
   const [arrival] = useState(takeStartTab);
-  // `unowned` starts the every-drive sweep once, not on every return to the leftovers tab.
-  const [sweep, setSweep] = useState(arrival === "unowned");
+  // Sent here to look for leftovers (the "app removed" banner, the cleanup screen): analyze once.
+  const [scan, setScan] = useState(() => takeOpenOrphans() || arrival === "unowned");
   // Tab on arrival: the SmartDelete banner opens the leftovers sweep and a dropped .exe the
   // Installed tab; otherwise the first tab. Dev aid: G2BOOST_START_TAB=install, installed,
   // orphans (or `unowned`, which also starts the every-drive sweep) or updates.
   const [tab, setTab] = useState(() =>
-    autoScan || arrival === "orphans" || sweep
+    scan || arrival === "orphans"
       ? "orphans"
       : drop || arrival === "installed"
         ? "installed"
@@ -98,7 +85,7 @@ export function AppsPage() {
     () =>
       onOpenOrphans(() => {
         setTab("orphans");
-        setAutoScan(true);
+        setScan(true);
       }),
     [],
   );
@@ -144,12 +131,7 @@ export function AppsPage() {
           </TabsContent>
           <TabsContent value="orphans">
             <PageBody className="px-0 pb-0">
-              <OrphansTab
-                autoScan={autoScan}
-                onAutoScanned={() => setAutoScan(false)}
-                sweep={sweep}
-                onSweep={() => setSweep(false)}
-              />
+              <LeftoversTab autostart={scan} onStarted={() => setScan(false)} />
             </PageBody>
           </TabsContent>
           <TabsContent value="updates">
@@ -161,26 +143,6 @@ export function AppsPage() {
       }
     />
   );
-}
-
-/** The app's own icon (extracted natively, PNG; kept by the core so it survives the uninstall),
- *  else the biggest program left in its folder, else its initial on a tinted tile. */
-function AppIcon({
-  id,
-  name,
-  size = "size-8",
-  fallbackExe,
-}: {
-  id: string;
-  name: string;
-  size?: string;
-  fallbackExe?: string | null;
-}) {
-  const own = useIcon(`app:${id}`, () => backend.appsIcon(id));
-  const left = useIcon(!own && fallbackExe ? `exe:${fallbackExe.toLowerCase()}` : null, () =>
-    backend.exeIcon(fallbackExe ?? ""),
-  );
-  return <IconTile src={own ?? left} name={name} className={cn(size, "rounded-md text-[13px]")} />;
 }
 
 function fmtDate(d: string | null, locale: string) {
@@ -594,7 +556,7 @@ function UndoButton() {
           variant="outline"
           size="sm"
           title={t("apps.undo.hint", {
-            app: rec.app === SWEEP_ID ? t("apps.unowned.title") : rec.app,
+            app: rec.app === SWEEP_ID ? t("apps.sweep.name") : rec.app,
             n: rec.files.length + rec.keys.length,
           })}
           onClick={async () => {
@@ -602,158 +564,13 @@ function UndoButton() {
           }}
         >
           <RotateCcw className="size-4" />
-          {t("apps.undo", { app: rec.app === SWEEP_ID ? t("apps.unowned.title") : rec.app })}
+          {t("apps.undo", { app: rec.app === SWEEP_ID ? t("apps.sweep.name") : rec.app })}
         </Button>
       ) : null}
     </span>
   );
 }
 
-function OrphansTab({
-  autoScan,
-  onAutoScanned,
-  sweep,
-  onSweep,
-}: {
-  autoScan: boolean;
-  onAutoScanned: () => void;
-  sweep: boolean;
-  onSweep: () => void;
-}) {
-  const { t, locale } = useI18n();
-  const [list, setList] = useState<OrphanApp[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [selected, setSelected] = useState<{ id: string; name: string } | null>(() =>
-    sweep ? { id: SWEEP_ID, name: t("apps.unowned.title") } : null,
-  );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: taken once, on mount
-  useEffect(() => {
-    if (sweep) onSweep();
-  }, []);
-  const [reload, setReload] = useState(0);
-
-  const scan = useCallback(async () => {
-    setBusy(true);
-    setSelected(null);
-    // The orphan sweep compares with the installed list kept in the core: load it first.
-    await backend.appsList();
-    setList((await backend.appsOrphans()) ?? []);
-    setBusy(false);
-  }, []);
-  // Opened from the "app removed" banner: sweep right away.
-  useEffect(() => {
-    if (!autoScan) return;
-    onAutoScanned();
-    void scan();
-  }, [autoScan, onAutoScanned, scan]);
-
-  return (
-    <>
-      <Card className="animate-rise flex flex-wrap items-center gap-3 py-4">
-        <span className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-wide">
-          {t("apps.orphans.title")}
-          <HelpHint text={t("apps.orphans.help")} />
-        </span>
-        <Button variant="primary" className="ml-auto" disabled={busy || !inTauri} onClick={scan}>
-          <RefreshCw className={cn("size-4", busy && "animate-spin")} />
-          {t("apps.orphans.scan")}
-        </Button>
-      </Card>
-      <Card className="animate-rise flex flex-wrap items-center gap-3 py-4" style={rise(1)}>
-        <HardDrive className="size-5 text-primary" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-wide">
-            {t("apps.unowned.title")}
-            <HelpHint text={t("apps.unowned.help")} />
-          </span>
-          <span className="block text-xs text-muted-foreground">{t("apps.unowned.body")}</span>
-        </span>
-        <Button
-          variant="outline"
-          disabled={!inTauri}
-          onClick={() => {
-            setSelected({ id: SWEEP_ID, name: t("apps.unowned.title") });
-            setReload((r) => r + 1);
-          }}
-        >
-          <Search className="size-4" />
-          {t("apps.unowned.scan")}
-        </Button>
-      </Card>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <Card className="animate-rise min-w-0 py-2" style={rise(1)}>
-          {busy ? [0, 1, 2].map((k) => <Skeleton key={k} className="my-2 h-12 w-full" />) : null}
-          {list && list.length === 0 && !busy ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">
-              {t("apps.orphans.none")}
-            </p>
-          ) : null}
-          {list === null && !busy ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">
-              {t("apps.orphans.start")}
-            </p>
-          ) : null}
-          <ul className="space-y-0.5">
-            {(list ?? []).map((o) => (
-              <li key={o.app.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelected({ id: o.app.id, name: o.app.name })}
-                  aria-pressed={selected?.id === o.app.id}
-                  className={cn(
-                    "press flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-200 ease-out-expo",
-                    selected?.id === o.app.id ? "bg-foreground/7" : "hover:bg-foreground/4",
-                  )}
-                >
-                  <AppIcon id={o.app.id} name={o.app.name} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{o.app.name}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">
-                      {t("apps.orphans.items", { n: o.count })}
-                    </span>
-                  </span>
-                  <span className="num shrink-0 text-xs text-muted-foreground">
-                    {formatBytes(o.bytes, locale)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <div className="min-w-0">
-          {selected ? (
-            <LeftoversPanel
-              key={`${selected.id}:${reload}`}
-              appId={selected.id}
-              appName={selected.name}
-              installed={false}
-              recheck={reload}
-              onRemoved={() => setReload((r) => r + 1)}
-            />
-          ) : null}
-        </div>
-      </div>
-    </>
-  );
-}
-
-function appsError(
-  e: unknown,
-  t: ReturnType<typeof useI18n>["t"],
-  fallback: (e: unknown) => string,
-) {
-  const m = e instanceof Error ? e.message : String(e);
-  if (m === "protected_app") return t("apps.error.protected");
-  if (m.startsWith("app_running:")) return t("apps.error.running", { exe: m.slice(12) });
-  if (m === "uninstaller_blocked") return t("apps.error.blocked");
-  if (m === "uninstaller_missing") return t("apps.error.missing");
-  if (m === "still_installed") return t("apps.error.still_installed");
-  if (m === "unknown_app" || m === "unknown_item") return t("apps.error.stale");
-  return fallback(e);
-}
-
-/** Leftovers of one app: reasons + confidence, checkboxes, confirmed removal (token in the core). */
-/** Apps this one's installer added and that are still installed (Parsec → its drivers). */
 function Companions({
   app,
   busy,
@@ -803,18 +620,6 @@ function Companions({
   );
 }
 
-/** Put the last removal back; every list listening to APPS_REMOVED looks again. */
-async function undoLast(t: ReturnType<typeof useI18n>["t"], errorText: (e: unknown) => string) {
-  try {
-    const o = await backend.appsUndo();
-    return t("apps.undo.done", { files: o.files, keys: o.keys, failed: o.failed });
-  } catch (e) {
-    return errorText(e);
-  } finally {
-    window.dispatchEvent(new Event(APPS_REMOVED));
-  }
-}
-
 function LeftoversPanel({
   appId,
   appName,
@@ -842,7 +647,6 @@ function LeftoversPanel({
     window.addEventListener(APPS_REMOVED, bump);
     return () => window.removeEventListener(APPS_REMOVED, bump);
   }, []);
-  const sweep = appId === SWEEP_ID;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `recheck`/`again` re-run the search
   useEffect(() => {
@@ -859,10 +663,7 @@ function LeftoversPanel({
     };
   }, [appId, recheck, again]);
 
-  const groups = useMemo(
-    () => groupLeftovers(items ?? [], sweep, appName),
-    [items, sweep, appName],
-  );
+  const groups = useMemo(() => groupLeftovers(items ?? [], false, appName), [items, appName]);
   const chosen = (items ?? []).filter((x) => picked.has(x.id));
   const bytes = chosen.reduce((s, x) => s + x.bytes, 0);
   const total = (items ?? []).reduce((s, x) => s + x.bytes, 0);
@@ -937,18 +738,7 @@ function LeftoversPanel({
             g={g}
             picked={picked}
             onToggle={toggle}
-            icon={
-              sweep ? (
-                <ExeIcon
-                  path={g.icon}
-                  name={g.name}
-                  className="size-7 rounded-md text-[12px]"
-                  fallback={<Folder className="size-4" />}
-                />
-              ) : (
-                <AppIcon id={appId} name={appName} size="size-7" fallbackExe={g.icon} />
-              )
-            }
+            icon={<AppIcon id={appId} name={appName} size="size-7" fallbackExe={g.icon} />}
           />
         ))}
       </ul>
@@ -999,94 +789,5 @@ function LeftoversPanel({
         </ul>
       </Modal>
     </Card>
-  );
-}
-
-/** One owner (the app, or a folder name in the sweep): icon, total, "all of it", then each item. */
-function LeftoverGroupRow({
-  g,
-  picked,
-  onToggle,
-  icon,
-}: {
-  g: LeftoverGroup;
-  picked: Set<number>;
-  onToggle: (ids: number[], on: boolean) => void;
-  icon: ReactNode;
-}) {
-  const { t, locale } = useI18n();
-  const ids = g.items.map((x) => x.id);
-  const all = ids.every((id) => picked.has(id));
-  const some = !all && ids.some((id) => picked.has(id));
-  return (
-    <li className="rounded-md border border-border/70">
-      <div className="flex items-center gap-3 border-b border-border/70 bg-foreground/3 px-3 py-2">
-        <input
-          type="checkbox"
-          checked={all}
-          ref={(el) => {
-            if (el) el.indeterminate = some;
-          }}
-          onChange={() => onToggle(ids, !all)}
-          aria-label={t("apps.group.select", { name: g.name })}
-          className="size-4 accent-primary"
-        />
-        {icon}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{g.name}</span>
-          <span className="num block text-[11px] text-muted-foreground">
-            {t("apps.group.total", { n: g.items.length, size: formatBytes(g.bytes, locale) })}
-          </span>
-        </span>
-      </div>
-      <ul className="divide-y divide-border/70 px-3">
-        {g.items.map((x) => {
-          const Icon = KIND_ICON[x.kind];
-          const kind = <Icon className="size-4 text-muted-foreground" />;
-          return (
-            <li key={x.id} className="flex items-start gap-3 py-2.5">
-              <input
-                type="checkbox"
-                checked={picked.has(x.id)}
-                onChange={() => onToggle([x.id], !picked.has(x.id))}
-                aria-label={x.path}
-                className="mt-1 size-4 accent-primary"
-              />
-              <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
-                {x.icon ? (
-                  <ExeIcon
-                    path={x.icon}
-                    name={x.path}
-                    className="size-4 bg-transparent"
-                    fallback={kind}
-                  />
-                ) : (
-                  kind
-                )}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-[12px]" title={x.path}>
-                  {x.path}
-                </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <Badge tone={CONF_TONE[x.confidence]}>
-                    {t(`apps.conf.${x.confidence}` as I18nKey)}
-                  </Badge>
-                  {t(`apps.reason.${x.reason}` as I18nKey)}
-                  {x.idle_days !== undefined ? (
-                    <span>{t("apps.idle", { n: x.idle_days })}</span>
-                  ) : null}
-                  {x.precious ? <Badge tone="warning">{t("apps.precious")}</Badge> : null}
-                  {x.needs_admin ? <AdminBadge /> : null}
-                </p>
-              </div>
-              <span className="num shrink-0 text-xs text-muted-foreground">
-                {x.bytes ? formatBytes(x.bytes, locale) : ""}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </li>
   );
 }

@@ -1710,22 +1710,9 @@ export const ptBR = {
   "apps.removed": "{files} itens na Lixeira ({size}), {keys} chaves/serviços removidos.",
   "apps.removed_failed": "{n} não puderam ser removidos.",
   "apps.removed_admin": "{n} pedem modo administrador.",
-  "apps.orphans.title": "Sobras de apps removidos",
-  "apps.orphans.help":
-    "Apps que o G2 Boost viu instalados e que já não estão mais (desinstalados por fora). Procura o que eles deixaram.",
-  "apps.orphans.scan": "Procurar sobras",
-  "apps.unowned.title": "Pastas sem dono em todos os discos",
-  "apps.unowned.body":
-    "Procura em AppData, ProgramData, Program Files, pastas de jogos dos outros discos e bibliotecas da Steam o que nenhum app instalado usa.",
-  "apps.unowned.help":
-    "Uma pasta só aparece se nenhum app instalado casa com ela pelo nome, fabricante ou pasta de instalação, nenhum programa aberto ou serviço roda dali, e nada mudou nela há pelo menos 90 dias. Pastas com programas dentro ficam com confiança baixa e não vêm marcadas. Tudo vai para a Lixeira e dá para desfazer.",
-  "apps.unowned.scan": "Procurar em todos os discos",
   "apps.idle": "parada há {n} dias",
   "apps.reason.unowned": "Nenhum app instalado usa esta pasta",
   "apps.reason.steam_orphan": "Jogo da Steam desinstalado, arquivos ficaram",
-  "apps.orphans.none": "Nenhuma sobra de app removido.",
-  "apps.orphans.start": "Clique em Procurar sobras.",
-  "apps.orphans.items": "{n} itens",
   "apps.error.protected":
     "App protegido: componente essencial, segurança, este app ou marcado por você.",
   "apps.error.blocked":
@@ -4977,4 +4964,41 @@ export const ptBR = {
   "theme.system": "Igual ao Windows",
   "theme.to.dark": "Mudar para o tema escuro",
   "theme.to.light": "Mudar para o tema claro",
+  "apps.sweep.name": "Sobras de apps",
+  "apps.sweep.idle": "O que os apps removidos deixaram para trás?",
+  "apps.sweep.idle.body":
+    "A análise junta tudo numa lista: pastas, chaves de registro e atalhos de apps que saíram, e pastas que nenhum app usa, em todos os discos. Nada é apagado até você confirmar.",
+  "apps.sweep.help":
+    "Só entra o que nenhum app instalado usa. Uma atualização não conta como remoção. Arquivos e pastas vão para a Lixeira e chaves de registro ganham uma cópia antes.",
+  "apps.sweep.lead": "Pronto para sair",
+  "apps.sweep.count": "{n} de {total} itens marcados, de {apps} origens",
+  "apps.sweep.none.lead": "Análise concluída",
+  "apps.sweep.none": "Nenhuma sobra neste PC",
+  "apps.sweep.go": "Limpar tudo",
+  "apps.sweep.go_some": "Limpar {n} itens",
+  "apps.sweep.go_some.one": "Limpar 1 item",
+  "apps.sweep.running": "Movendo para a Lixeira",
+  "apps.sweep.confirm": "Limpar {n} itens ({size})?",
+  "apps.sweep.confirm.one": "Limpar 1 item ({size})?",
+  "apps.sweep.confirm.go": "Limpar",
+  "apps.sweep.done.lead": "Foi para a Lixeira",
+  "apps.sweep.done.body":
+    "{n} itens removidos. O espaço volta de vez quando a Lixeira for esvaziada.",
+  "apps.sweep.done.body.one":
+    "1 item removido. O espaço volta de vez quando a Lixeira for esvaziada.",
+  "apps.sweep.empty_bin": "Esvaziar a Lixeira",
+  "apps.sweep.ready": "Pode limpar",
+  "apps.sweep.ready.hint": "O app saiu e só ele usava isto.",
+  "apps.sweep.check": "Olhe antes",
+  "apps.sweep.check.hint":
+    "Pode ter jogos salvos, perfis ou um programa sem instalador. Começa desmarcado: marque só o que você reconhece.",
+  "apps.sweep.all_picked": "Marcar todos",
+  "apps.sweep.none_picked": "Desmarcar todos",
+  "apps.sweep.from_app": "app removido",
+  "apps.sweep.no_owner": "nenhum app usa",
+  "apps.sweep.details": "Ver os itens de {name}",
+  "cleanup.cat.app_leftovers": "Sobras de apps removidos",
+  "apps.group.items": "{n} itens",
+  "find.leftovers": "Limpar sobras de apps removidos",
+  "find.leftovers.kw": "pastas sem dono resto desinstalado appdata registro lixo apagar tudo",
 } as const;

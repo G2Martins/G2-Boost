@@ -817,7 +817,8 @@ export type LeftoverOutcome = {
   failed: number;
   needs_admin: number;
 };
-export type OrphanApp = { app: AppEntry; count: number; bytes: number };
+/** A removed app and what it left; the group with the sweep id holds the folders nobody owns. */
+export type SweepGroup = { app: AppEntry; items: Leftover[] };
 
 /** System files: one Windows Disk Cleanup handler, measured (`volcache.rs`). */
 export type VolCacheItem = {
@@ -1107,7 +1108,7 @@ export const backend = {
     callOrThrow<PowerSetting>("power_write", { guid, id, ac, dc }),
   procsList: () => call<ProcInfo[]>("procs_list"),
   appsList: () => call<AppEntry[]>("apps_list"),
-  appsOrphans: () => call<OrphanApp[]>("apps_orphans"),
+  appsSweep: () => callOrThrow<SweepGroup[]>("apps_sweep"),
   appsLeftovers: (id: string) => call<Leftover[]>("apps_leftovers", { id }),
   appsConfirm: (ids: number[]) => callOrThrow<ConfirmToken>("apps_confirm", { ids }),
   appsRemove: (token: number, ids: number[]) =>

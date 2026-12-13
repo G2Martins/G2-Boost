@@ -17,7 +17,7 @@ test("providers: real logos and a step by step that is open while there is no ke
   await expect(claude.locator("header img")).toBeVisible();
   await expect(claude.getByText(t["conn.prov.steps.anthropic.3"])).toBeVisible();
   await expect(claude.getByTitle("https://platform.claude.com/keys/api-keys")).toBeVisible();
-  await expect(page.locator('[data-provider="openai"] header img')).toBeVisible();
+  await expect(page.locator('[data-provider="openai"] header [data-brand="openai"]')).toBeVisible();
 });
 
 test("providers: an organization key gets two ways out, not an HTTP 400", async ({ page }) => {

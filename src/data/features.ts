@@ -164,7 +164,6 @@ const ON_SCREEN: [Route, string | undefined, I18nKey[]][] = [
       ),
     ],
   ],
-  ["apps", "orphans", ["apps.unowned.title"]],
   ["network", "diagnosis", ["netdiag.title"]],
   ["network", "scanner", ["network.bufferbloat"]],
   ["network", "tools", ["maint2.net.title", ...all("maint2.net.", "dns renew reset", ".title")]],

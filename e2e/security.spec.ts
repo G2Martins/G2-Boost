@@ -23,7 +23,7 @@ test("antivirus tab: never weakens protection, vendor guides and the SmartScreen
   await expect(page.getByText(t["av.smartscreen.title"])).toBeVisible();
   // Browser mode: no product list and no exe path, so there is nothing to copy.
   await expect(page.getByRole("button", { name: t["av.guide.copy"] })).toBeDisabled();
-  await page.getByRole("combobox").selectOption("eset");
+  await page.locator("main").getByRole("combobox").selectOption("eset");
   await expect(page.getByText(t["av.guide.eset.2"])).toBeVisible();
   await page.getByRole("tab", { name: t["av.tab.exposure"] }).click();
   await expect(page.getByText(t["security.disclaimer"])).toBeVisible();

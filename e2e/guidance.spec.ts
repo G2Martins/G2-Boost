@@ -1,18 +1,49 @@
+import type { Page } from "@playwright/test";
 import { expect, t, test } from "./fixtures";
 import { fakeTauri } from "./tauri-bridge";
 
 /** Round 12: finding the way (search, goals) and the screens that answer with a finding. */
 
-test("the search takes everyday words to the right screen", async ({ page }) => {
+const bar = (page: Page) => page.getByRole("combobox", { name: t["find.open"] });
+
+test("the search bar takes everyday words to the right screen", async ({ page }) => {
   await fakeTauri(page, { route: "dashboard" });
   await page.goto("/");
   await page.keyboard.press("Control+k");
-  const box = page.getByRole("dialog").getByRole("combobox");
-  await expect(box).toBeFocused();
-  await box.fill("internet lenta");
+  await expect(bar(page)).toBeFocused();
+  await bar(page).fill("internet lenta");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: t["network.title"] })).toBeVisible();
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("listbox")).toBeHidden();
+});
+
+test("the search finds one setting by its own name and shows where it is", async ({ page }) => {
+  await fakeTauri(page, { route: "dashboard" });
+  await page.goto("/");
+  await bar(page).fill("always_admin");
+  await expect(page.getByRole("option").first()).toContainText(t["settings.always_admin"]);
+  await bar(page).fill("sempre administrador");
+  await page.getByRole("option", { name: new RegExp(t["settings.always_admin"]) }).click();
+  const name = page.locator("main").getByText(t["settings.always_admin"], { exact: true });
+  await expect(name).toBeInViewport();
+  const ringed = () =>
+    name.evaluate((e) =>
+      (e.closest(".panel")?.getAnimations() ?? []).some((a) =>
+        JSON.stringify((a.effect as KeyframeEffect).getKeyframes()).includes("outline"),
+      ),
+    );
+  await expect.poll(ringed).toBe(true);
+});
+
+test("the DNS tab is one word away", async ({ page }) => {
+  await fakeTauri(page, { route: "dashboard" });
+  await page.goto("/");
+  await bar(page).fill("dns");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: t["boost.tab.dns"], exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 });
 
 test("a goal on the dashboard opens the screen that solves it", async ({ page }) => {
