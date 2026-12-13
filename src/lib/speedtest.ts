@@ -6,6 +6,8 @@
  * bufferbloat grade. Everything runs in the webview; nothing is persisted here.
  */
 
+import { backend, inTauri } from "@/lib/backend";
+
 const BASE = "https://speed.cloudflare.com";
 
 export type Phase = "latency" | "download" | "upload" | "done";
@@ -76,6 +78,26 @@ async function pingOnce(signal?: AbortSignal): Promise<{ ms: number; res: Respon
   return { ms: performance.now() - t0, res };
 }
 
+const ECHO_TIMEOUT_MS = 2000;
+
+/** One ICMP echo to the same network the test runs against; null = no answer. */
+const echo = async () =>
+  (await backend.pingHost("1.1.1.1", 1, ECHO_TIMEOUT_MS, 0).catch(() => null))?.stats.avg_ms ??
+  null;
+
+export type Probe = () => Promise<number>;
+
+/**
+ * The round trip used while idle and while the line is full. ICMP whenever the network answers
+ * it: a fetch shares the transfer's own HTTP/2 connection, so its request waits behind the data
+ * the test itself is sending (517 ms read on a line whose ping under the same load was 2 ms).
+ * An echo lost after that counts as the timeout: the line was too full to carry it.
+ */
+export async function pickProbe(icmp: (() => Promise<number | null>) | null, http: Probe) {
+  if (!icmp || (await icmp()) === null) return http;
+  return async () => (await icmp()) ?? ECHO_TIMEOUT_MS;
+}
+
 function metaFrom(res: Response): Meta {
   const h = (k: string) => res.headers.get(k) ?? undefined;
   return {
@@ -101,6 +123,7 @@ async function ispFromMeta(signal?: AbortSignal): Promise<string | undefined> {
 async function downloadPhase(
   durationMs: number,
   streams: number,
+  probe: Probe,
   onTick: (mbps: number, latency: number[]) => void,
   signal: AbortSignal,
 ): Promise<{ mbps: number; bytes: number; loaded: number[] }> {
@@ -135,8 +158,7 @@ async function downloadPhase(
   const sampler = (async () => {
     while (performance.now() < deadline && !ctrl.signal.aborted) {
       try {
-        const { ms } = await pingOnce(ctrl.signal);
-        loaded.push(ms);
+        loaded.push(await probe());
       } catch {
         /* aborted */
       }
@@ -151,10 +173,16 @@ async function downloadPhase(
   return { mbps: (bytesAfterWarmup * 8) / Math.max(elapsed, 0.1) / 1e6, bytes, loaded };
 }
 
-/** Upload with XHR (fetch has no upload progress). */
+/**
+ * Upload with XHR (fetch has no upload progress).
+ * ponytail: the webview sends everything over one HTTP/2 connection, which tops out near 130 Mbps
+ * here whatever the streams or sizes (four separate connections reach 300). Enough to tell a slow
+ * upload; send from the core over several connections if the exact number above that matters.
+ */
 async function uploadPhase(
   durationMs: number,
   streams: number,
+  probe: Probe,
   onTick: (mbps: number, latency: number[]) => void,
   signal: AbortSignal,
 ): Promise<{ mbps: number; bytes: number; loaded: number[] }> {
@@ -200,8 +228,7 @@ async function uploadPhase(
   const sampler = (async () => {
     while (performance.now() < deadline && !stopped) {
       try {
-        const { ms } = await pingOnce(signal);
-        loaded.push(ms);
+        loaded.push(await probe());
       } catch {
         /* aborted */
       }
@@ -222,11 +249,12 @@ export async function runSpeedTest(
 ): Promise<SpeedResult> {
   onProgress({ phase: "latency" });
   const idle: number[] = [];
-  let meta: Meta = {};
-  for (let i = 0; i < 10; i++) {
-    const { ms, res } = await pingOnce(signal);
-    if (i === 0) meta = metaFrom(res);
-    if (i > 0) idle.push(ms); // first request pays for the TLS handshake
+  // Who and where, and the TLS handshake paid before anything is timed.
+  const meta = metaFrom((await pingOnce(signal)).res);
+  const probe = await pickProbe(inTauri ? echo : null, async () => (await pingOnce(signal)).ms);
+  for (let i = 0; i < 9; i++) {
+    signal.throwIfAborted();
+    idle.push(await probe());
     onProgress({ phase: "latency", latencyMs: median(idle), meta });
   }
   meta.isp = await ispFromMeta(signal);
@@ -237,6 +265,7 @@ export async function runSpeedTest(
   const down = await downloadPhase(
     9000,
     4,
+    probe,
     (mbps) => onProgress({ phase: "download", downloadMbps: mbps, latencyMs, meta }),
     signal,
   );
@@ -245,6 +274,7 @@ export async function runSpeedTest(
   const up = await uploadPhase(
     7000,
     3,
+    probe,
     (mbps) =>
       onProgress({ phase: "upload", downloadMbps: down.mbps, uploadMbps: mbps, latencyMs, meta }),
     signal,

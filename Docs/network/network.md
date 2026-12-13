@@ -8,7 +8,12 @@ ICMP por `IcmpSendEcho2` (iphlpapi): **sem admin e sem raw socket**. Alvos: Goog
 
 ## Teste de velocidade
 
-Cloudflare (`speed.cloudflare.com/__down` e `__up`, CORS liberado): download, upload, latência ociosa × sob carga (**bufferbloat**), ISP/cidade dos cabeçalhos `cf-meta-*`. Roda no próprio webview. Alternativa avaliada para o futuro: M-Lab NDT7 (aberto, servidores próprios); o speedtest da Ookla é proprietário e fica fora.
+Cloudflare (`speed.cloudflare.com/__down` e `__up`, CORS liberado): download, upload, latência ociosa × sob carga (**bufferbloat**), ISP/cidade dos cabeçalhos `cf-meta-*`. Roda no próprio webview.
+
+- **A latência é ICMP** (`pickProbe` em `src/lib/speedtest.ts`, 1.1.1.1 pelo `ping_host`), parada e com a linha cheia. Até a 0.10.2 era um `fetch`, que divide a conexão HTTP/2 com o próprio teste e espera na fila atrás do que ele envia: no PC do dono deu 517 ms e nota ruim numa linha com 2 ms medidos por fora sob a mesma carga (2026-12-13). Sem resposta ICMP na rede, volta ao `fetch`. Eco perdido com a linha cheia conta 2000 ms.
+- **Teto do upload:** o webview manda tudo por uma conexão só, que para perto de 130 Mbps aqui, com qualquer número de fluxos ou tamanho (quatro conexões separadas chegam a 300). Serve para achar upload lento, não para conferir plano acima disso. Se precisar, enviar pelo core em várias conexões.
+
+Alternativa avaliada para o futuro: M-Lab NDT7 (aberto, servidores próprios); o speedtest da Ookla é proprietário e fica fora.
 
 ## Diagnóstico: "minha internet está lenta" (aba Diagnóstico, primeira da página Rede; 2026-11-14)
 

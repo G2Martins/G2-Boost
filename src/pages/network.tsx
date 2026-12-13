@@ -975,6 +975,7 @@ function Tools() {
       setBusy(false);
     }
   };
+  const ready = !busy && inTauri && target.trim() !== "";
 
   return (
     <>
@@ -1005,11 +1006,12 @@ function Tools() {
             className="bg-transparent text-[13px] outline-none"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && ready && start()}
             maxLength={253}
             spellCheck={false}
           />
         </label>
-        <Button variant="primary" onClick={start} disabled={busy || !inTauri || !target.trim()}>
+        <Button variant="primary" onClick={start} disabled={!ready}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
           {t("common.start")}
         </Button>
