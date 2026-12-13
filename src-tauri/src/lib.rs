@@ -1775,50 +1775,32 @@ async fn apps_list(state: State<'_, AppsState>, r: State<'_, Routines>) -> Resul
     Ok(list)
 }
 
-#[derive(serde::Serialize)]
-struct OrphanView {
-    app: apps::App,
-    count: usize,
-    bytes: u64,
-}
-
-/// Apps seen before that are gone now, with what they left (only those that left something).
+/// Everything removed apps left behind, in one analysis (`apps:sweep` events per source). Kept
+/// server-side: the UI confirms and removes by id.
 #[tauri::command]
-async fn apps_orphans(state: State<'_, AppsState>) -> Result<Vec<OrphanView>, String> {
-    let current = state.apps.lock().unwrap().clone();
-    let views = tauri::async_runtime::spawn_blocking(move || {
-        apps::orphans(&current)
-            .into_iter()
-            .filter_map(|a| {
-                let l = apps::leftovers(&a);
-                (!l.is_empty()).then(|| OrphanView { count: l.len(), bytes: l.iter().map(|x| x.bytes).sum(), app: a })
-            })
-            .collect::<Vec<_>>()
+async fn apps_sweep(app: AppHandle, state: State<'_, AppsState>, r: State<'_, Routines>) -> Result<Vec<apps::SweepGroup>, String> {
+    let protected = r.settings.lock().unwrap().protected_apps.clone();
+    let (list, groups) = tauri::async_runtime::spawn_blocking(move || {
+        // Always the list of this moment: what an installed app uses is not a leftover.
+        let list = apps::list(&protected);
+        apps::remember(&list);
+        let groups = apps::sweep(&list, &|e| {
+            let _ = app.emit("apps:sweep", e);
+        });
+        (list, groups)
     })
     .await
     .map_err(|e| e.to_string())?;
-    *state.orphans.lock().unwrap() = views.iter().map(|v| v.app.clone()).collect();
-    Ok(views)
+    *state.apps.lock().unwrap() = list;
+    *state.orphans.lock().unwrap() = groups.iter().map(|g| g.app.clone()).collect();
+    let items = groups.iter().flat_map(|g| g.items.clone()).collect();
+    *state.pending.lock().unwrap() = Some(apps::Pending { app: apps::sweep_app(), items });
+    Ok(groups)
 }
 
 /// Leftovers of one app; kept server-side until the user confirms (or picks another app).
 #[tauri::command]
-async fn apps_leftovers(state: State<'_, AppsState>, r: State<'_, Routines>, id: String) -> Result<Vec<apps::Leftover>, String> {
-    if id == apps::SWEEP_ID {
-        // Folder-first sweep on every fixed drive, against the installed list (loaded if needed).
-        let mut installed = state.apps.lock().unwrap().clone();
-        let protected = r.settings.lock().unwrap().protected_apps.clone();
-        let items = tauri::async_runtime::spawn_blocking(move || {
-            if installed.is_empty() {
-                installed = apps::list(&protected);
-            }
-            apps::unowned(&installed)
-        })
-        .await
-        .map_err(|e| e.to_string())?;
-        *state.pending.lock().unwrap() = Some(apps::Pending { app: apps::sweep_app(), items: items.clone() });
-        return Ok(items);
-    }
+async fn apps_leftovers(state: State<'_, AppsState>, id: String) -> Result<Vec<apps::Leftover>, String> {
     let app = state.find(&id).ok_or("unknown_app")?;
     let probe = app.clone();
     let items = tauri::async_runtime::spawn_blocking(move || apps::leftovers(&probe)).await.map_err(|e| e.to_string())?;
@@ -1855,7 +1837,7 @@ async fn apps_remove(handle: AppHandle, state: State<'_, AppsState>, tokens: Sta
     };
     let out = tauri::async_runtime::spawn_blocking(move || {
         if app.id == apps::SWEEP_ID {
-            return Ok(apps::remove_unowned(&items, apps::SWEEP_ID));
+            return Ok(apps::remove_many(&items, apps::SWEEP_ID));
         }
         let out = apps::remove(&app, &items)?;
         if apps::leftovers(&app).is_empty() {
@@ -1949,7 +1931,7 @@ fn watch_uninstalls(app: AppHandle) {
             let now = apps::list(&[]);
             let current = ids(&now);
             for id in known.difference(&current) {
-                if let Some(a) = apps::remembered(id).filter(|a| a.protected.is_none()) {
+                if let Some(a) = apps::remembered(id).filter(|a| a.protected.is_none() && !apps::installed(a) && !apps::replaced(a, &now)) {
                     let _ = app.emit("apps:removed", RemovedApp { id: a.id, name: a.name });
                 }
             }
@@ -2633,7 +2615,7 @@ pub fn run() {
             procs_end,
             procs_reveal,
             apps_list,
-            apps_orphans,
+            apps_sweep,
             apps_leftovers,
             apps_confirm,
             apps_remove,

@@ -262,9 +262,10 @@ pub fn companions(app: &App, installed: &[App]) -> Vec<App> {
 }
 
 /// Still installed? (Uninstall key / Store package exists) — polled after starting an uninstaller.
+/// A Store app is its family: the full name changes with every update the Store installs.
 pub fn installed(app: &App) -> bool {
     if app.hive == Hive::Store {
-        return store_package(&app.key).is_some();
+        return !store_families().is_some_and(|f| !f.contains(&app.uninstall.to_ascii_lowercase()));
     }
     read_str(app.hive.root(), &format!(r"{}\{}", app.hive.base(), app.key), "DisplayName").is_some()
 }
@@ -433,6 +434,14 @@ fn store_package(full: &str) -> Option<windows::ApplicationModel::Package> {
     pkgs.into_iter().find(|p| p.Id().and_then(|i| i.FullName()).is_ok_and(|n| n.to_string().eq_ignore_ascii_case(full)))
 }
 
+/// Families (lowercase) of every package this user has. `None` = Windows did not answer, which is
+/// never the same as "none installed".
+fn store_families() -> Option<HashSet<String>> {
+    let pkgs = package_manager()?.FindPackagesByUserSecurityId(&windows::core::HSTRING::new()).ok()?;
+    let all: HashSet<String> = pkgs.into_iter().filter_map(|p| Some(p.Id().ok()?.FamilyName().ok()?.to_string().to_ascii_lowercase())).collect();
+    (!all.is_empty()).then_some(all)
+}
+
 /// Remove a Store package for the current user (blocks until Windows finishes).
 fn store_remove(full: &str) -> Result<(), AppsError> {
     store_package(full).ok_or(AppsError::UnknownApp)?;
@@ -461,7 +470,8 @@ fn snapshot_file() -> PathBuf {
 pub fn remember(current: &[App]) {
     let mut snap: Snapshot = fs::read_to_string(snapshot_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     for a in current {
-        snap.apps.retain(|s| s.id != a.id);
+        // An updated Store app replaces its older versions: they were never removed.
+        snap.apps.retain(|s| s.id != a.id && !(s.hive == Hive::Store && a.hive == Hive::Store && s.uninstall == a.uninstall));
         snap.apps.push(a.clone());
     }
     let n = snap.apps.len();
@@ -471,11 +481,32 @@ pub fn remember(current: &[App]) {
     let _ = registry::write_atomic(&snapshot_file(), serde_json::to_string(&snap).unwrap_or_default().as_bytes());
 }
 
-/// Apps seen before that are no longer installed. The file is user-writable: entries are only
-/// used to *look* for leftovers, and everything found goes through the same guards.
-pub fn orphans(current: &[App]) -> Vec<App> {
+/// Apps seen before that are no longer installed, with what each one left (only those that left
+/// something). `current` is the list as it is now: whatever an app in it uses is not a leftover.
+/// The file is user-writable: entries are only used to *look*, and everything found goes through
+/// the same guards.
+pub fn orphans(current: &[App]) -> Vec<(App, Vec<Leftover>)> {
     let snap: Snapshot = fs::read_to_string(snapshot_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    snap.apps.into_iter().filter(|s| s.protected.is_none() && !current.iter().any(|c| c.id == s.id) && !installed(s)).collect()
+    let gone: Vec<App> = snap.apps.into_iter().filter(|s| s.protected.is_none() && !current.iter().any(|c| c.id == s.id) && !installed(s)).collect();
+    if gone.is_empty() || current.is_empty() {
+        return Vec::new(); // an empty list is a failed read, not a PC without apps
+    }
+    let ctx = Ctx::live();
+    let owners = Owners::new(current, &ctx.windows);
+    let mut taken: HashSet<String> = HashSet::new(); // two versions of one app leave the same folder
+    gone.into_iter()
+        .filter_map(|a| {
+            let mut items = leftovers_in(&a, &ctx);
+            items.retain(|l| !owners.uses(l) && taken.insert(l.path.to_ascii_lowercase()));
+            (!items.is_empty()).then(|| (a, finish(items)))
+        })
+        .collect()
+}
+
+/// Is the product of `app` in `current` under another entry (an update that changed its key)?
+pub fn replaced(app: &App, current: &[App]) -> bool {
+    let name = norm(&app.name);
+    current.iter().any(|c| norm(&c.name) == name)
 }
 
 pub fn forget(id: &str) {
@@ -969,9 +1000,15 @@ impl Found {
     }
 }
 
-/// Everything that looks like it belongs to `app`, most confident first.
+/// Everything that looks like it belongs to `app` and to no other installed app, most confident
+/// first.
 pub fn leftovers(app: &App) -> Vec<Leftover> {
-    leftovers_in(app, &Ctx::live())
+    let ctx = Ctx::live();
+    let others: Vec<App> = list(&[]).into_iter().filter(|o| o.id != app.id).collect();
+    let owners = Owners::new(&others, &ctx.windows);
+    let mut items = leftovers_in(app, &ctx);
+    items.retain(|l| !owners.uses(l));
+    finish(items)
 }
 
 pub(crate) fn leftovers_in(app: &App, ctx: &Ctx) -> Vec<Leftover> {
@@ -1152,6 +1189,8 @@ const INSTALL_ROOTS: &[&str] = &["Program Files", "Program Files (x86)", "Games"
 struct Owners {
     matchers: Vec<Matcher>,
     dirs: Vec<String>,
+    /// Store package families (their data folder under `Packages`), lowercase.
+    families: HashSet<String>,
 }
 
 impl Owners {
@@ -1168,7 +1207,29 @@ impl Owners {
         dirs.retain(|d| d.len() > 3 && !starts_with_dir(d, &win));
         dirs.sort();
         dirs.dedup();
-        Owners { matchers: installed.iter().filter(|a| a.hive != Hive::Store).map(Matcher::new).collect(), dirs }
+        let mut families = store_families().unwrap_or_default();
+        families.extend(installed.iter().filter(|a| a.hive == Hive::Store).map(|a| a.uninstall.to_ascii_lowercase()));
+        Owners { matchers: installed.iter().map(Matcher::new).collect(), dirs, families }
+    }
+
+    /// Something an installed app still uses: never a leftover, whatever app it was found for.
+    fn uses(&self, l: &Leftover) -> bool {
+        if l.reason == Reason::SteamOrphan {
+            return false; // inside Steam's own folder; the manifests already said the game is gone
+        }
+        let named = |n: &str| self.matchers.iter().any(|m| m.folder(n).is_some());
+        match &l.target {
+            Target::Fs(p) => {
+                let part = |s: Option<&std::ffi::OsStr>| s.map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                match l.kind {
+                    LeftoverKind::Shortcut => named(&part(p.file_stem())),
+                    LeftoverKind::File => false, // crash dumps of the removed program
+                    _ => self.families.contains(&part(p.file_name()).to_ascii_lowercase()) || self.owns(&part(p.file_name()), &lower(p)),
+                }
+            }
+            Target::Reg(_, path) => named(path.rsplit('\\').next().unwrap_or(path)),
+            Target::Service(_) => false, // only listed when its program is gone
+        }
     }
 
     fn owns(&self, name: &str, l: &str) -> bool {
@@ -1308,6 +1369,47 @@ fn unowned_in(owners: &Owners, ctx: &Ctx, roots: &SweepRoots, now: u64) -> Vec<L
     finish(f.0)
 }
 
+/// A removed app and what it left ([`sweep_app`] = the folders no app owns).
+#[derive(Debug, Clone, Serialize)]
+pub struct SweepGroup {
+    pub app: App,
+    pub items: Vec<Leftover>,
+}
+
+/// Everything removed apps left behind, in one list numbered as a whole: what each app seen on this
+/// PC left, then the folders nobody owns. `on` gets one event per source as it starts and ends.
+pub fn sweep(current: &[App], on: &(dyn Fn(crate::smartclean::SourceEvent) + Sync)) -> Vec<SweepGroup> {
+    use crate::smartclean::{Source, SourceState, ev};
+    let total = |v: &[Leftover]| v.iter().map(|l| l.bytes).sum::<u64>();
+    let (gone, mut free) = std::thread::scope(|s| {
+        let free = s.spawn(|| {
+            on(ev(Source::Unowned, SourceState::Running, 0, 0, None));
+            let v = unowned(current);
+            on(ev(Source::Unowned, SourceState::Done, total(&v), v.len() as u64, None));
+            v
+        });
+        on(ev(Source::Leftovers, SourceState::Running, 0, 0, None));
+        let gone = orphans(current);
+        on(ev(Source::Leftovers, SourceState::Done, gone.iter().map(|(_, i)| total(i)).sum(), gone.len() as u64, None));
+        (gone, free.join().unwrap_or_default())
+    });
+    // A folder is listed once, under the app it came from.
+    let named: Vec<String> = gone.iter().flat_map(|(_, i)| i).map(|l| l.path.to_ascii_lowercase()).collect();
+    free.retain(|l| {
+        let p = l.path.to_ascii_lowercase();
+        !named.iter().any(|n| starts_with_dir(&p, n) || starts_with_dir(n, &p))
+    });
+    let mut groups: Vec<SweepGroup> = gone.into_iter().map(|(app, items)| SweepGroup { app, items }).collect();
+    groups.sort_by_key(|g| std::cmp::Reverse(total(&g.items)));
+    if !free.is_empty() {
+        groups.push(SweepGroup { app: sweep_app(), items: free });
+    }
+    for (id, l) in groups.iter_mut().flat_map(|g| &mut g.items).enumerate() {
+        l.id = id as u32;
+    }
+    groups
+}
+
 /// Id of the placeholder "app" that carries the sweep through the leftover flow (preview,
 /// token, removal, undo label).
 pub const SWEEP_ID: &str = "sweep:unowned";
@@ -1330,12 +1432,6 @@ pub fn sweep_app() -> App {
         needs_admin: false,
         protected: None,
     }
-}
-
-/// Remove picked folders of the sweep (confirmed by the caller with a token). Same re-checks,
-/// Recycle Bin and undo as an app's leftovers.
-pub fn remove_unowned(items: &[Leftover], label: &str) -> RemoveOutcome {
-    remove_in(items, label, &Ctx::live(), crate::system::is_elevated())
 }
 
 /* ---------------- uninstall ---------------- */
@@ -1506,7 +1602,18 @@ pub fn remove(app: &App, items: &[Leftover]) -> Result<RemoveOutcome, AppsError>
     if installed(app) {
         return Err(AppsError::StillInstalled);
     }
-    Ok(remove_in(items, &app.name, &Ctx::live(), crate::system::is_elevated()))
+    Ok(remove_many(items, &app.name))
+}
+
+/// Remove leftovers of several gone apps and folders nobody owns in one go (one undo). What an
+/// installed app uses by now is refused, however old the preview is.
+pub fn remove_many(items: &[Leftover], label: &str) -> RemoveOutcome {
+    let ctx = Ctx::live();
+    let owners = Owners::new(&list(&[]), &ctx.windows);
+    let (used, free): (Vec<Leftover>, Vec<Leftover>) = items.iter().cloned().partition(|l| owners.uses(l));
+    let mut out = remove_in(&free, label, &ctx, crate::system::is_elevated());
+    out.failed += used.len() as u32;
+    out
 }
 
 pub(crate) fn remove_in(items: &[Leftover], app_name: &str, ctx: &Ctx, elevated: bool) -> RemoveOutcome {
@@ -1994,6 +2101,7 @@ mod tests {
         let owners = Owners {
             matchers: vec![Matcher::new(&app("Owned Thing", "Someone", None, None)), Matcher::new(&app("Acme Widget", "AcmeCorp", None, None))],
             dirs: vec![lower(&root.join(r"Program Files\Other App"))],
+            families: HashSet::new(),
         };
         let roots = SweepRoots { install: vec![], steam: vec![(lib.clone(), vec!["Kept Game".into()])] };
         // "now" a year and a half after the files were written: everything is idle.
@@ -2017,6 +2125,72 @@ mod tests {
         let out = remove_in(std::slice::from_ref(gone), "sweep", &ctx, false);
         assert_eq!((out.recycled, out.failed), (1, 0), "{out:?}");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    fn store_app(version: &str, family: &str) -> App {
+        let mut a = app("Claude", "Anthropic, PBC", None, None);
+        a.hive = Hive::Store;
+        a.key = format!("Claude_{version}_x64__pzs8sxrjxfjjc");
+        a.id = format!("s:{}", a.key);
+        a.uninstall = family.into();
+        a
+    }
+
+    /// 2026-12-13: every update of a Store app made the old version look removed, and its data
+    /// folder (the live one) was offered as a leftover of high confidence.
+    #[test]
+    fn what_an_installed_app_uses_is_never_a_leftover() {
+        let (root, ctx) = sandbox("uses");
+        let family = "Claude_pzs8sxrjxfjjc";
+        let data = root.join(r"Users\me\AppData\Local\Packages").join(family);
+        fs::create_dir_all(&data).unwrap();
+        fs::write(data.join("state.db"), [0u8; 64]).unwrap();
+        let old = store_app("2.0.0.0", family);
+        let owners = |matchers: Vec<Matcher>, families: &[&str]| Owners { matchers, dirs: Vec::new(), families: families.iter().map(|f| f.to_ascii_lowercase()).collect() };
+        let found = leftovers_in(&old, &ctx);
+        assert_eq!(found.len(), 1, "the data folder is there: {found:?}");
+        assert!(owners(vec![], &[family]).uses(&found[0]), "the family is still installed");
+        assert!(!owners(vec![], &["Other_123"]).uses(&found[0]), "really removed: offered");
+
+        // Desktop: an update that changes the entry (a new MSI product code) keeps the folder in use.
+        let widget = app("Acme Widget", "AcmeCorp", None, None);
+        let found = leftovers_in(&widget, &ctx);
+        assert!(found.len() > 3);
+        let same = owners(vec![Matcher::new(&widget)], &[]);
+        assert!(found.iter().all(|l| same.uses(l)), "{:?}", found.iter().filter(|l| !same.uses(l)).map(|l| &l.path).collect::<Vec<_>>());
+        let newer = owners(vec![Matcher::new(&app("Acme Widget 3.1 (x64)", "AcmeCorp", None, None))], &[]);
+        assert!(found.iter().filter(|l| l.path.ends_with(r"\Acme Widget")).all(|l| newer.uses(l)), "the folder every version shares");
+        let other = owners(vec![Matcher::new(&app("Other Tool", "Someone", None, None))], &[]);
+        assert!(found.iter().all(|l| !other.uses(l)), "{:?}", found.iter().filter(|l| other.uses(l)).map(|l| &l.path).collect::<Vec<_>>());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_update_is_not_a_removal() {
+        // SAFETY: same override every data-dir test in this crate uses.
+        unsafe { std::env::set_var("G2BOOST_DATA_DIR", registry::tests::test_data_dir()) };
+        let (old, new) = (store_app("2.0.0.0", "G2Test_abc"), store_app("3.0.0.0", "G2Test_abc"));
+        remember(std::slice::from_ref(&old));
+        remember(std::slice::from_ref(&new));
+        assert!(remembered(&old.id).is_none() && remembered(&new.id).is_some(), "the new version replaces the old one");
+        forget(&new.id);
+        let app_named = |n: &str| app(n, "X", None, None);
+        assert!(replaced(&app_named("7-Zip 23.01 (x64)"), &[app_named("7-Zip 24.08 (x64)")]));
+        assert!(!replaced(&app_named("7-Zip 23.01 (x64)"), &[app_named("WinRAR 7.0")]));
+        assert!(orphans(&[]).is_empty(), "no list = no guess");
+    }
+
+    /// Read-only: apps this PC no longer has and what they left (`--ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn orphans_live() {
+        let current = list(&[]);
+        for (a, items) in orphans(&current) {
+            println!("{} [{}] {}", a.name, a.version, a.id);
+            for l in items {
+                println!("    {:?} {:?} {:>12} precious={} {}", l.confidence, l.reason, l.bytes, l.precious, l.path);
+            }
+        }
     }
 
     /// Read-only: what the sweep would offer on this machine (`--ignored --nocapture`).

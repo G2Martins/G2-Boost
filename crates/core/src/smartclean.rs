@@ -174,7 +174,7 @@ pub struct Inputs {
     pub dupes: Option<(u64, u64)>,
 }
 
-fn ev(source: Source, state: SourceState, bytes: u64, count: u64, current: Option<&'static str>) -> SourceEvent {
+pub(crate) fn ev(source: Source, state: SourceState, bytes: u64, count: u64, current: Option<&'static str>) -> SourceEvent {
     SourceEvent { source, state, bytes, count, current }
 }
 
@@ -251,9 +251,9 @@ fn apps_side(inp: &Inputs, send: &(dyn Fn(SourceEvent) + Sync)) -> AppsSide {
 
     send(ev(Source::Leftovers, SourceState::Running, 0, 0, None));
     let (mut n, mut lb) = (0u64, 0u64);
-    for a in apps::orphans(installed) {
+    for (_, items) in apps::orphans(installed) {
         // Already counted as unowned (same folder) = not counted twice.
-        let fresh: u64 = apps::leftovers(&a)
+        let fresh: u64 = items
             .iter()
             .filter(|l| !l.precious && !unowned_paths.contains(&l.path.to_ascii_lowercase()))
             .map(|l| l.bytes)

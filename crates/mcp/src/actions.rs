@@ -402,7 +402,7 @@ pub fn remove_unowned_folders(paths: Vec<String>) -> Value {
     if let Err(v) = confirm((&format!("enviar {} pasta(s) sem dono para a Lixeira ({})", items.len(), gb(total)), &format!("send {} folder(s) nobody owns to the Recycle Bin ({})", items.len(), gb(total))), &details) {
         return v;
     }
-    json!({ "done": true, "outcome": apps::remove_unowned(&items, apps::SWEEP_ID) })
+    json!({ "done": true, "outcome": apps::remove_many(&items, apps::SWEEP_ID) })
 }
 
 /* ---------------- files ---------------- */
