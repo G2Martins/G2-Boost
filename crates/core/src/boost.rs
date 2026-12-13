@@ -2194,7 +2194,8 @@ mod tests {
 
     /// Elevated: flip every round-9 tweak that writes the registry, power settings or SPI and flip
     /// it back; the end state must match the start. Skips the DISM feature (minutes, reboot).
-    /// `--ignored round9_roundtrip_elevated` in an elevated shell with `G2BOOST_DATA_DIR` set.
+    /// `--ignored round9_roundtrip_elevated` in an elevated shell with `G2BOOST_DATA_DIR` set;
+    /// `G2BOOST_ONLY=<id>` flips just that one.
     #[test]
     #[ignore]
     fn round9_roundtrip_elevated() {
@@ -2203,7 +2204,8 @@ mod tests {
             return;
         }
         let start = TWEAKS.iter().position(|t| t.id == "edge_background_off").unwrap();
-        for t in &TWEAKS[start..] {
+        let only = std::env::var("G2BOOST_ONLY").ok();
+        for t in TWEAKS[start..].iter().filter(|t| only.as_deref().is_none_or(|o| o == t.id)) {
             let before = detect(t).status;
             if matches!(t.kind, Kind::Feature(_)) || matches!(before, Status::Partial | Status::Unavailable) {
                 println!("{}: {before:?}, left alone", t.id);

@@ -207,7 +207,10 @@ mod tests {
         store(id, JPEG).unwrap();
         assert!(!recent_miss(id), "a stored cover clears the miss");
         assert_eq!(read_image(&cache_file(id)).as_deref(), Some(JPEG));
-        assert!(std::fs::read_dir(cache_dir()).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".tmp")), "no temp file left");
+        // About 1 run in 100 still lists the old name for a few ms after the rename (antivirus filter).
+        let clean = || std::fs::read_dir(cache_dir()).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".tmp"));
+        let gone = (0..100).any(|_| clean() || { std::thread::sleep(std::time::Duration::from_millis(10)); false });
+        assert!(gone, "no temp file left");
         let _ = std::fs::remove_file(cache_file(id));
     }
 

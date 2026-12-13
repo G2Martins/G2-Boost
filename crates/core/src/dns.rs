@@ -627,6 +627,36 @@ mod tests {
         assert!(old.previous6.is_empty() && old.previous.contains_key("{A}"));
     }
 
+    /// Elevated: both address families to another provider and back, on the adapter in use. Undone
+    /// before anything is checked. `--ignored apply_restore_roundtrip_elevated`.
+    #[test]
+    #[ignore]
+    fn apply_restore_roundtrip_elevated() {
+        if !system::is_elevated() {
+            println!("skip: not elevated");
+            return;
+        }
+        let a = adapters().into_iter().find(|a| a.primary).expect("an adapter in use");
+        let g = parse_guid(&a.guid).unwrap();
+        let state = || (static_servers::<Ipv4Addr>(&g, false), static_servers::<Ipv6Addr>(&g, true));
+        // The undo record the app keeps for the user, if any, must survive this test.
+        let kept = load_backup();
+        save_backup(&Backup::default()).unwrap();
+        let before = state();
+        let provider = if a.provider == Some("quad9") { "google" } else { "quad9" };
+        let applied = apply(&a.guid, provider);
+        let during = state();
+        let restored = restore(&a.guid);
+        let after = state();
+        save_backup(&kept).unwrap();
+        println!("{}: {before:?} -> {during:?} -> {after:?}", a.name);
+        applied.unwrap();
+        restored.unwrap();
+        assert_eq!(after, before, "back to what it was");
+        assert_eq!(provider_of(&during.0), Some(provider));
+        assert_eq!(provider6_of(&during.1), (!a.dns6.is_empty()).then_some(provider));
+    }
+
     /// Live ranking against the real resolvers (network). Run by hand with --ignored --nocapture.
     #[test]
     #[ignore]
