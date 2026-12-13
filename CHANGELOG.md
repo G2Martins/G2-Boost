@@ -1,5 +1,27 @@
 # Changelog
 
+## Não lançado (rodada 13, 2026-12-13): sobras de verdade, tema claro e busca de qualquer função
+
+### Corrigido
+- **Sobras de apps removidos listava apps em uso.** Toda atualização pela Microsoft Store fazia a versão antiga parecer removida, e a pasta de dados do app, em uso, aparecia como sobra de confiança alta. O aviso "foi desinstalado" também era falso nesses casos. Agora nada que um app instalado usa entra na lista, e a remoção confere de novo. **Se você usou "Remover" nessa aba em versões anteriores, veja a Lixeira e o botão Desfazer.**
+- **Widgets desligados de vez:** quando o Windows protege a configuração, o card mostra o caminho oficial em vez de só reclamar.
+- **Histórico da Limpeza** mostrava um nome interno no lugar de "Sobras de apps removidos".
+
+### Novo
+- **Sobras em uma análise só:** tudo o que ficou de apps removidos e as pastas que nenhum app usa, quanto cada disco recupera e um botão **Limpar tudo**, com Lixeira e desfazer.
+- **Busca de qualquer função** no topo do app: pelo nome ou pelo problema, abre a tela e mostra o item.
+- **Tema claro**, escuro ou igual ao Windows.
+- **Responder aos achados da Luli:** conte por que algo fica como está; ela guarda o motivo, para de insistir e, quando há, sugere um jeito de contornar.
+- **Painel** com respostas: espaço nos discos, quem pesa na memória, internet agora, o que as limpezas liberaram, o próximo jogo.
+- **Meu PC e Monitor de hardware** redesenhados.
+- **Ícones reais** nos apps da aba Instalar.
+- Mais movimento na interface, sempre em resposta a algo; respeita a opção do Windows de reduzir animações.
+
+### Segurança
+- Como administrador, o perfil da janela do app fica numa pasta que outros programas não alteram.
+- A janela do overlay não aciona mais comandos do app.
+- O Claude precisa do seu "Sim" para procurar um nome na internet que não seja um site conhecido.
+
 ## 0.11.0 (2026-12-13): navegador lento, DNS completo, busca e telas que respondem
 
 ### Novo

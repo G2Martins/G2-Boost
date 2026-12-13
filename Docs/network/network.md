@@ -1,4 +1,4 @@
-# Analisador de rede e DNS Optimizer
+# Analisador de rede e DNS
 
 **Última revisão:** 2026-12-13 (DNS nos dois endereços, IPv4 e IPv6; só recomenda trocar com ganho perceptível; telas abrem pela conclusão) · 2026-11-21 (sair da aba Diagnóstico ou Velocidade encerra a execução) · 2026-11-14 (aba Diagnóstico: internet lenta em 7 passos; `nicpower.rs`; `dns::Adapter.kind/vpn`) · 2026-10-23 (Reparar conexão) · 2026-10-18 · Código: `crates/core/src/network.rs`, `dns.rs`, `devices.rs` (+ `data/oui.tsv`, gerado por `tools/oui.py`), `netrepair.rs`, UI `src/components/network/devices-tab.tsx`, `src/components/network/repair-connection.tsx`; shell `src-tauri/src/lib.rs` (`ping_host`, `trace_host`, `tcping_host`, `dns_*`, `net_dhcp_adapters`, `net_renew`, `net_flush_dns`, `net_open_reset`); UI `src/pages/network.tsx`, `src/pages/boost.tsx` (aba DNS), `src/lib/speedtest.ts`.
 

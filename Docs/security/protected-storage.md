@@ -1,6 +1,6 @@
 # Armazenamento protegido e pasta de instalação (o que o app elevado confia)
 
-**Última revisão:** 2026-12-13 (rodada 12: gravação conferida pelo handle, variáveis de ambiente, DLLs) · Código: `crates/core/src/protect.rs` (store, migração, DACL da pasta de instalação, regra da cadeia do exe), usuários em `registry.rs` (`backups_dir`, `load_backup`/`save_backup`), `dns.rs`, `apps.rs` (desfazer da remoção), `nicpower.rs`/`exposure.rs`/`peripherals.rs`/`gamemode.rs` (pelo `registry`); shell `src-tauri/src/lib.rs` (`setup`, `autostart_set`); UI `src/pages/settings.tsx`, `src/pages/boost.tsx` (DNS).
+**Última revisão:** 2026-12-13 (perfil do WebView2 no store quando elevado; comandos só para a janela principal; rodada 12: gravação conferida pelo handle, variáveis de ambiente, DLLs) · Código: `crates/core/src/protect.rs` (store, migração, DACL da pasta de instalação, regra da cadeia do exe), usuários em `registry.rs` (`backups_dir`, `load_backup`/`save_backup`), `dns.rs`, `apps.rs` (desfazer da remoção), `nicpower.rs`/`exposure.rs`/`peripherals.rs`/`gamemode.rs` (pelo `registry`); shell `src-tauri/src/lib.rs` (`setup`, `autostart_set`); UI `src/pages/settings.tsx`, `src/pages/boost.tsx` (DNS).
 
 **Ameaça.** O G2 Boost quase sempre roda elevado ("sempre abrir como administrador"). O data dir (`%LOCALAPPDATA%\G2 Boost`) e pastas como `%LOCALAPPDATA%\Microsoft\WindowsApps` são graváveis por qualquer programa do usuário (malware de integridade média). Tudo o que o app elevado lê dali e transforma em ação de admin é escalonamento de privilégio.
 
@@ -31,7 +31,12 @@
 - **DLLs só da System32** (`LOAD_LIBRARY_SEARCH_SYSTEM32`) também para `nvml.dll`, `dnsapi.dll` e `iphlpapi.dll`: num PC sem driver da NVIDIA, `nvml.dll` pelo nome procurava no PATH.
 - **Segurança › Pasta do G2 Boost** (`own_app`): avisa quando o exe ou a pasta ainda podem ser trocados por outro programa.
 
-**Em aberto:** o perfil do WebView2 (`%LOCALAPPDATA%\com.grovicdata.g2boost`) continua gravável pelo usuário mesmo com o app elevado. Movê-lo para o store muda onde ficam as preferências da tela e precisa de teste elevado com o sandbox do WebView2. A janela do overlay pode chamar os comandos do app (conteúdo só nosso, CSP `script-src 'self'`).
+## Perfil do WebView2 e quem pode chamar o app (2026-12-13)
+
+- **Perfil:** elevado, as janelas usam `%ProgramData%\G2 Boost\secure\webview` (`with_profile` em `src-tauri/src/lib.rs`, na principal e no overlay). Na pasta do usuário, qualquer programa dele podia trocar o que o webview guarda (cache de scripts, armazenamento da página) e, com isso, pedir ao app o que só um administrador faz. Sem store neste PC, o app abre com o perfil comum e registra o motivo: a alternativa seria não abrir.
+- **Preferências da tela** (idioma, tema, menu recolhido, provedor e modelo da Luli): como cada cópia tem o seu perfil, passam por `ui-prefs.json` no data dir (`settings::ui_prefs`, `src/lib/prefs.ts`). Só nomes `g2boost.*` com textos curtos; nenhum é segredo ou permissão, e cada leitor valida o valor. O perfil antigo **não é copiado** para o store: seria importar o que outro programa pode ter escrito.
+- **Comandos:** `only_main` recusa (`forbidden`) qualquer comando do app que não venha da janela principal. O overlay só escuta os eventos dele.
+- **Teste elevado:** `tools` fora do repositório, `D:\dev\g2boost-tools\elevated-r13.ps1` (perfil criado no store, DACL, app vivo, idioma e tema mantidos).
 
 ## Outras portas fechadas na mesma rodada
 

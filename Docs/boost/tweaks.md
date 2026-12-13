@@ -1,6 +1,6 @@
 # PC Boost — tweaks, efeitos visuais, serviços, RAM
 
-**Última revisão:** 2026-12-13 (rodada 12: `browser_gpu_on`, aba Navegador em [browser.md](browser.md), Inicialização por memória) · 2026-11-21 (caça de bugs: sem backup, desligar o recurso Recall e o `hvci_off` não faz nada, `not_ours`) · 2026-11-20 (rodada 11: revisão de especialista, `background_apps_off`, aviso do `hvci_off` com jogo de anti-cheat, `network_latency`/`mmcss` fora da pontuação) · 2026-10-25 (rodada 9: modelo novo, 34 ajustes de debloat e do Windows, busca/filtros/"Ver o que muda", presets só gerenciam os próprios membros, revert endurecido) · 2026-10-22 (tarefas WinSAT/diagnóstico/feedback, Spooler) · 2026-10-18 · Código: `crates/core/src/boost.rs`, `winfeature.rs`, `visualfx.rs`, `registry.rs`, `startup.rs`, `procs.rs` · UI: `src/pages/boost.tsx`, `src/components/boost/tweak-kit.tsx`, catálogo de apresentação em `src/data/catalogs.ts`.
+**Última revisão:** 2026-12-13 (caminho oficial quando o Windows recusa o ajuste; Widgets removível na Debloat; rodada 12: `browser_gpu_on`, aba Navegador em [browser.md](browser.md), Inicialização por memória) · 2026-11-21 (caça de bugs: sem backup, desligar o recurso Recall e o `hvci_off` não faz nada, `not_ours`) · 2026-11-20 (rodada 11: revisão de especialista, `background_apps_off`, aviso do `hvci_off` com jogo de anti-cheat, `network_latency`/`mmcss` fora da pontuação) · 2026-10-25 (rodada 9: modelo novo, 34 ajustes de debloat e do Windows, busca/filtros/"Ver o que muda", presets só gerenciam os próprios membros, revert endurecido) · 2026-10-22 (tarefas WinSAT/diagnóstico/feedback, Spooler) · 2026-10-18 · Código: `crates/core/src/boost.rs`, `winfeature.rs`, `visualfx.rs`, `registry.rs`, `startup.rs`, `procs.rs` · UI: `src/pages/boost.tsx`, `src/components/boost/tweak-kit.tsx`, catálogo de apresentação em `src/data/catalogs.ts`.
 
 ## Rodada 11 (2026-11-20): revisão de especialista
 
@@ -177,3 +177,7 @@ Teste ao vivo (`cursor_shadow_roundtrip`, `#[ignore]`): flip + restore passou em
 - `visualfx`: 17 itens legíveis, consistência dos níveis, round-trip real (ignored).
 
 **Não verificado pelo agente (precisa de UAC):** apply/revert de HKLM, serviços, plano de energia e purge. Testar na máquina do dono elevando o app; se o Kaspersky reclamar, registrar em `Docs/security/kaspersky-false-positive.md`.
+
+## Quando o Windows recusa (`blocked`)
+
+Algumas chaves são guardadas pelo próprio Windows 11 (driver UCPD: só programas da Microsoft gravam). O G2 Boost **não contorna** essa proteção: desfaz o que tiver gravado pela metade e devolve `blocked`. O card então mostra a saída: **Abrir nas Configurações do Windows** (`netrepair::settings_page`, endereços fixos) e, no ajuste dos Widgets, **Remover o app Widgets**, que leva à Debloat: o pacote `MicrosoftWindows.Client.WebExperience` é da Store, removível e volta pela Store quando quiser.
