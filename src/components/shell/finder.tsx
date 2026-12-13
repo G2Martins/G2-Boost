@@ -35,9 +35,9 @@ type Row = {
   tier: number;
 };
 
-const PAGES = NAV.flatMap((g) => g.items);
-
 function index(t: (k: I18nKey) => string): Row[] {
+  // Read here, never at module load: app-shell imports this file, so NAV may not exist yet.
+  const PAGES = NAV.flatMap((g) => g.items);
   const page = (r: Route) => PAGES.find((p) => p.route === r);
   const path = (r: Route, inside?: I18nKey) =>
     [page(r)?.label, inside]
