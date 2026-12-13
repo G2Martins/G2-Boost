@@ -192,7 +192,6 @@ const ON_SCREEN: [Route, string | undefined, I18nKey[]][] = [
       ),
       "security.settings.monitor",
       "update.title",
-      "update.auto",
     ],
   ],
 ];
