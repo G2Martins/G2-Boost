@@ -320,7 +320,7 @@ export const en = {
   "route.verdict.worst_internet":
     "The delay shows up past your provider (hop {hop}, +{ms} ms): try another server or region in the game.",
   "route.reoptimize": "Re-optimize",
-  "route.check.dns": "Fastest DNS right now: {name} ({ms} ms). Apply it in the DNS Optimizer.",
+  "route.check.dns": "Fastest DNS right now: {name} ({ms} ms). Apply it in PC Boost › DNS.",
   "route.check.wifi_bad": "Weak Wi-Fi or on 2.4 GHz with 5 GHz available: see the Wi-Fi tab.",
   "route.check.wifi_ok": "Wi-Fi has no signal or band issues.",
   "route.check.cable": "Wired connection: the best for gaming.",
@@ -1329,7 +1329,7 @@ export const en = {
   "boost.subtitle": "Game performance: reversible tweaks, with backup",
   "boost.tab.tweaks": "System tweaks",
   "boost.tab.ram": "RAM cleaner",
-  "boost.tab.dns": "DNS Optimizer",
+  "boost.tab.dns": "DNS",
   "boost.tab.startup": "Startup",
   "boost.tab.privacy": "Privacy",
   "privacy.title": "Who used your camera, microphone and location",
@@ -4705,12 +4705,10 @@ export const en = {
   "activity.apps.removed": "Leftovers removed: {count} items, {bytes} went to the Recycle Bin",
   "activity.ram.game": "RAM cleared when {game} opened: {bytes} became free memory",
   /* ---------- r12: search, goals and screen hints ---------- */
-  "find.open": "What do you want to do?",
-  "find.placeholder": "In your own words: slow internet, full disk, uninstall",
+  "find.open": "Search G2 Boost",
+  "find.placeholder": "Search any feature in the app",
   "find.empty": "Nothing by that name. Try another word or ask Luli.",
   "find.ask": "Ask Luli",
-  "find.tasks": "Things to do",
-  "find.pages": "Screens",
   "goals.title": "What do you want to fix?",
   "goals.more": "Look for something else",
   "crash.title": "This screen hit an error",
@@ -4905,4 +4903,7 @@ export const en = {
   "cleanup.history.story.one": "{size} freed in 1 cleanup",
   "ai.empty.no_key":
     "To chat, connect an AI: Claude, ChatGPT, Gemini or NVIDIA (free). The next screen shows how, step by step.",
+  "find.inside.game": "Each game's settings",
+  "find.trace": "Test ping, route or port of an address",
+  "find.trace.kw": "mtr tcping traceroute tracert server ip domain host",
 } as const satisfies Record<keyof typeof ptBR, string>;

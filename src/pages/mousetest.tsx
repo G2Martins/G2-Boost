@@ -14,6 +14,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/primitives";
+import { takeStartTab } from "@/lib/boot";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import {
   BOUNCE_MS,
@@ -39,12 +40,13 @@ const RAW =
 
 export function MouseTestPage() {
   const { t } = useI18n();
+  const [arrival] = useState(takeStartTab);
   return (
     <PageHeader
       title={t("nav.mousetest")}
       subtitle={t("tools.mouse.subtitle")}
       tabs={
-        <Tabs defaultValue="polling">
+        <Tabs defaultValue={arrival === "buttons" ? "buttons" : "polling"}>
           <TabsList>
             <TabsTrigger value="polling">{t("tools.mouse.poll.title")}</TabsTrigger>
             <TabsTrigger value="buttons">{t("tools.mouse.buttons.title")}</TabsTrigger>

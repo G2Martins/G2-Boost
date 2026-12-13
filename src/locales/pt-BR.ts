@@ -321,7 +321,7 @@ export const ptBR = {
   "route.verdict.worst_internet":
     "O atraso aparece depois do seu provedor (salto {hop}, +{ms} ms): tente outro servidor ou região do jogo.",
   "route.reoptimize": "Reotimizar",
-  "route.check.dns": "DNS mais rápido agora: {name} ({ms} ms). Aplique no DNS Optimizer.",
+  "route.check.dns": "DNS mais rápido agora: {name} ({ms} ms). Aplique em PC Boost › DNS.",
   "route.check.wifi_bad": "Wi-Fi fraco ou em 2,4 GHz com 5 GHz disponível: veja a aba Wi-Fi.",
   "route.check.wifi_ok": "Wi-Fi sem problemas de sinal ou banda.",
   "route.check.cable": "Conexão por cabo: o melhor para jogar.",
@@ -1336,7 +1336,7 @@ export const ptBR = {
   "boost.subtitle": "Desempenho para jogos: ajustes reversíveis, com backup",
   "boost.tab.tweaks": "Ajustes de sistema",
   "boost.tab.ram": "Limpeza de RAM",
-  "boost.tab.dns": "DNS Optimizer",
+  "boost.tab.dns": "DNS",
   "boost.tab.startup": "Inicialização",
   "boost.tab.privacy": "Privacidade",
   "privacy.title": "Quem usou sua câmera, microfone e localização",
@@ -4727,12 +4727,10 @@ export const ptBR = {
   "activity.apps.removed": "Sobras removidas: {count} itens, {bytes} foram para a Lixeira",
   "activity.ram.game": "RAM limpa ao abrir {game}: {bytes} viraram memória livre",
   /* ---------- r12: search, goals and screen hints ---------- */
-  "find.open": "O que você quer fazer?",
-  "find.placeholder": "Escreva do seu jeito: internet lenta, disco cheio, desinstalar",
+  "find.open": "Pesquisar no G2 Boost",
+  "find.placeholder": "Pesquise qualquer função do app",
   "find.empty": "Nada com esse nome. Tente outra palavra ou pergunte à Luli.",
   "find.ask": "Perguntar à Luli",
-  "find.tasks": "O que fazer",
-  "find.pages": "Telas",
   "goals.title": "O que você quer resolver?",
   "goals.more": "Procurar outra coisa",
   "crash.title": "Esta tela encontrou um erro",
@@ -4929,4 +4927,7 @@ export const ptBR = {
   "cleanup.history.story.one": "{size} liberados em 1 limpeza",
   "ai.empty.no_key":
     "Para conversar, conecte uma IA: Claude, ChatGPT, Gemini ou NVIDIA (grátis). O passo a passo está na próxima tela.",
+  "find.inside.game": "Ajustes de cada jogo",
+  "find.trace": "Testar ping, rota ou porta de um endereço",
+  "find.trace.kw": "mtr tcping traceroute tracert servidor ip domínio host",
 } as const;

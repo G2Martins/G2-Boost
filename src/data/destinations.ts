@@ -17,6 +17,7 @@ import {
   Radar,
   RefreshCw,
   Rocket,
+  Route,
   Router,
   ShieldAlert,
   ShieldCheck,
@@ -28,7 +29,7 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import type { Route } from "@/components/shell/app-shell";
+import type { Route as Screen } from "@/components/shell/app-shell";
 import type { I18nKey } from "@/lib/i18n";
 
 /**
@@ -38,7 +39,7 @@ import type { I18nKey } from "@/lib/i18n";
  */
 export type Destination = {
   id: string;
-  route: Route;
+  route: Screen;
   tab?: string;
   icon: LucideIcon;
   goal?: boolean;
@@ -65,6 +66,7 @@ export const DESTINATIONS: Destination[] = [
   { id: "who_net", route: "network", tab: "usage", icon: Activity },
   { id: "devices", route: "network", tab: "devices", icon: Router },
   { id: "dns", route: "boost", tab: "dns", icon: Globe },
+  { id: "trace", route: "network", tab: "tools", icon: Route },
   { id: "ads", route: "debloat", icon: Flag },
   { id: "camera", route: "boost", tab: "privacy", icon: Camera },
   { id: "power", route: "boost", tab: "power", icon: Zap },
@@ -79,7 +81,7 @@ export const DESTINATIONS: Destination[] = [
 
 export const destLabel = (id: string) => `find.${id}` as I18nKey;
 export const destWords = (id: string) => `find.${id}.kw` as I18nKey;
-export const pageHint = (r: Route) => `hint.${r}` as I18nKey;
+export const pageHint = (r: Screen) => `hint.${r}` as I18nKey;
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** How many words of the query start a word of the text (accents, case and "o", "de" aside). */

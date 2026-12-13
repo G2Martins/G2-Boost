@@ -279,7 +279,7 @@ export function AppShell({
       </aside>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-4 border-b border-border bg-surface/80 px-5 backdrop-blur">
+        <header className="relative z-30 flex h-11 shrink-0 items-center gap-4 border-b border-border bg-surface/80 px-5 backdrop-blur">
           {group && current ? (
             <span className="flex flex-1 items-center gap-2 text-[12px] whitespace-nowrap">
               <span className="text-muted-foreground">{t(group.group)}</span>
