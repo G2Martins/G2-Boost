@@ -1,6 +1,6 @@
 # Painel, Meu PC e Monitor
 
-**Última revisão:** 2026-11-21 (monitor: página que assina enquanto a thread sai não fica sem amostra) · 2026-11-20 (BIOS: IOMMU, VBS/HVCI, disco GPT; item `iommu` no guia; card de requisitos de anti-cheat no Meu PC, [anticheat.md](./anticheat.md); `network_latency`, `mmcss` e `background_apps_off` como preferência) · 2026-11-14 (o monitor de 1 s não amostra com a janela escondida na bandeja ou minimizada) · 2026-10-25 (Meu PC ganhou a aba Check-up e há uma página Monitor de hardware: [hardware-monitor.md](./hardware-monitor.md); regras de recomendação da rodada 9: debloat e ajustes do Windows; categoria do card de ações lida do catálogo) · 2026-10-23 (monitor: cadência fixa de 1 s, disco = tempo ativo, gráfico que rola e gauge que desliza) · 2026-10-22 (guia da BIOS + Reiniciar na BIOS; Spooler na recomendação) · 2026-10-16 · Código: `crates/core/src/hardware.rs`, `monitor.rs`, `firmware.rs`, `sensors.rs`, `restore.rs`, `recommend.rs`; shell `src-tauri/src/lib.rs` (`Dashboard`); UI `src/pages/dashboard.tsx`, `src/components/ui/kpi-card.tsx`, `live-line.tsx` · Origem da ideia: [../references/galdino-optimizer.md](../references/galdino-optimizer.md).
+**Última revisão:** 2026-12-13 (rodada 13: Meu PC virou o retrato da máquina: placa com as peças, chaves da BIOS, notas do Windows com a linha do ponto mais fraco) · 2026-11-21 (monitor: página que assina enquanto a thread sai não fica sem amostra) · 2026-11-20 (BIOS: IOMMU, VBS/HVCI, disco GPT; item `iommu` no guia; card de requisitos de anti-cheat no Meu PC, [anticheat.md](./anticheat.md); `network_latency`, `mmcss` e `background_apps_off` como preferência) · 2026-11-14 (o monitor de 1 s não amostra com a janela escondida na bandeja ou minimizada) · 2026-10-25 (Meu PC ganhou a aba Check-up e há uma página Monitor de hardware: [hardware-monitor.md](./hardware-monitor.md); regras de recomendação da rodada 9: debloat e ajustes do Windows; categoria do card de ações lida do catálogo) · 2026-10-23 (monitor: cadência fixa de 1 s, disco = tempo ativo, gráfico que rola e gauge que desliza) · 2026-10-22 (guia da BIOS + Reiniciar na BIOS; Spooler na recomendação) · 2026-10-16 · Código: `crates/core/src/hardware.rs`, `monitor.rs`, `firmware.rs`, `sensors.rs`, `restore.rs`, `recommend.rs`; shell `src-tauri/src/lib.rs` (`Dashboard`); UI `src/pages/dashboard.tsx`, `src/components/ui/kpi-card.tsx`, `live-line.tsx` · Origem da ideia: [../references/galdino-optimizer.md](../references/galdino-optimizer.md).
 
 ## Painel (rota inicial)
 
@@ -59,6 +59,23 @@ PDH por nome em inglês (`PdhAddEnglishCounterW`): `\Processor Information(_Tota
 
 Tudo sem admin.
 
+### A tela (rodada 13)
+
+`src/pages/mypc.tsx` + `src/components/mypc/` (`portrait.tsx`, `firmware.tsx`, `scores.tsx`), escolhas puras em `src/lib/mypc.ts` (`tests/mypc.test.ts`), CSS no bloco `r13:hw` do `index.css`, e2e em `e2e/mypc.spec.ts`.
+
+1. **A frase:** o que mais limita este PC (`limitOf`). O veredito é do conselheiro (`advisor_report`, o mesmo que a Luli já carrega); a UI só escolhe a vez: HD mecânico, pouca RAM, pente único, disco do Windows cheio, XMP desligado, pouca VRAM e, sem nada disso, quem limita nos jogos. Embaixo, a classe e o alvo.
+2. **A placa:** quatro peças no lugar, com o logo do fabricante e **um número** cada. Trilhas só onde duas peças conversam de verdade (processador e memória, processador e placa de vídeo, com o PCIe escrito).
+   - Processador: um quadrado por núcleo, cortado em dois com SMT; cada cache é um quadrado com **área proporcional ao tamanho**.
+   - Memória: os slots como slots, pente ou soquete vazio, com fabricante e código; a velocidade contra a nominal numa barra (tom de alerta abaixo dela).
+   - Vídeo: um quadrado por GB de VRAM, driver, PCIe, limite de potência; os monitores desenhados na mesma escala de pixels, com os Hz dentro (tom de alerta quando o monitor suporta mais).
+   - Discos: o formato de cada um (M.2, caixa de 2,5", HD com prato), capacidade em barra na mesma escala, saúde, desgaste e temperatura (`disk_health`, lido uma vez e repassado ao card Saúde dos discos).
+   - Cada peça mostra os achados do conselheiro que são dela (`findingsOf`).
+3. **Placa-mãe, BIOS e firmware:** as chaves desenhadas como o bloco de chaves da placa: para cima e acesa = ligada, para baixo = desligada, no meio tracejada = não dá para saber. Verde ou alerta só nas seis em que ligado é melhor (Secure Boot, TPM, UEFI, GPT, XMP, Resizable BAR); virtualização, IOMMU, inicialização rápida e hibernação são neutras. Elas mostram, não alteram.
+4. **Índice de Experiência do Windows:** colunas na escala de 1,0 a 9,9, com a linha da nota base atravessando: o ponto mais fraco encosta nela, o que passa dela é folga que ele não deixa usar. Sem avaliação, colunas tracejadas.
+5. **Ficha técnica:** o resto dos valores como o Windows informa (nome completo do processador, família/modelo/stepping, núcleos, microcode, instruções, computador, sistema, tempo ligado, velocidades da memória). Tamanho e quantidade de cada cache na dica do quadrado.
+
+Os nomes que a busca (Ctrl+K) acende (`mypc.*` em `src/data/features.ts`) continuam escritos sozinhos na tela; o e2e confere um por um.
+
 ### Meu PC completo (fase 6.5, subconjunto user-mode do CPU-Z/Speccy — [../references/speccy-cpuz.md](../references/speccy-cpuz.md))
 
 | Dado | API |
@@ -103,7 +120,7 @@ Checklist só com o que se aplica a este PC, na ordem de fazer, a partir do `Fir
 
 ## Check-up e Monitor de hardware (rodada 9)
 
-Duas telas novas leem os mesmos módulos deste doc sem reler o que o conselheiro já tem: a aba **Check-up** do Meu PC (19 medições com limite, veredito e link para a tela que resolve; reaproveita `advisor`, `exposure`, `smart`, `firmware`, `winevents`, `updates`) e a página **Monitor de hardware** (árvore de sensores por dispositivo, mínimo/máximo, CSV; o monitor do Painel continua como está). Detalhe, fontes e limites em [hardware-monitor.md](./hardware-monitor.md).
+Duas telas novas leem os mesmos módulos deste doc sem reler o que o conselheiro já tem: a aba **Check-up** do Meu PC (19 medições com limite, veredito e link para a tela que resolve; reaproveita `advisor`, `exposure`, `smart`, `firmware`, `winevents`, `updates`) e a página **Monitor de hardware** (a máquina ao vivo em formas, a árvore completa de sensores, mínimo/máximo, CSV; o monitor do Painel continua como está). Detalhe, fontes e limites em [hardware-monitor.md](./hardware-monitor.md).
 
 ## Testes
 `hardware`: parser SMBIOS com blob sintético (tipos 1/2/3), perfil ao vivo (núcleos, RAM, discos com disco do sistema, GPU). `monitor`: duas amostras em faixa (CPU/GPU/disco 0–100, clock > 0). `restore`: parse de `CreationTime`, status sem admin, `create` recusa sem admin. `recommend`: regras com perfis fictícios (SSD desktop, HD notebook com Game Pass/Outlook, Windows 10 × 11) e cálculo de score. `firmware`: datas SMBIOS, leitura ao vivo sem admin. `sensors`: parser HWiNFO com blob sintético e escolha da temperatura. `tasksched`: Compatibility Appraiser legível ("… Exp" no 24H2+).
