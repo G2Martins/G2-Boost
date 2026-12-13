@@ -104,11 +104,12 @@ fn cores() -> f64 {
 
 /// Two snapshots `window` apart; groups sorted by RAM, top `n`.
 pub fn top(window: Duration, n: usize) -> Vec<ProcGroup> {
-    let a = snapshot();
+    // Start to start, as in `Sampler`: a busy PC takes a while to read every process.
     let t0 = Instant::now();
+    let a = snapshot();
     std::thread::sleep(window);
-    let b = snapshot();
     let elapsed_100ns = (t0.elapsed().as_secs_f64() * 1e7).max(1.0);
+    let b = snapshot();
     let cores = cores();
     let mut groups: HashMap<String, ProcGroup> = HashMap::new();
     for (pid, s) in &b {
@@ -122,7 +123,7 @@ pub fn top(window: Duration, n: usize) -> Vec<ProcGroup> {
     v.sort_by_key(|g| std::cmp::Reverse(g.ram_bytes));
     v.truncate(n);
     for g in &mut v {
-        g.cpu_pct = (g.cpu_pct * 10.0).round() / 10.0;
+        g.cpu_pct = ((g.cpu_pct * 10.0).round() / 10.0).min(100.0);
     }
     v
 }

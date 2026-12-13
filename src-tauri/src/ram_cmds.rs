@@ -11,8 +11,9 @@ pub async fn ram_composition() -> Option<Composition> {
     tauri::async_runtime::spawn_blocking(memory::composition).await.ok().flatten()
 }
 
-/// The apps holding the most private memory, grouped by executable (the UI polls while visible).
+/// Every app by private memory, most first, grouped by executable (the UI polls while visible).
+/// All of them: the startup tab says "closed now" about what is not here.
 #[tauri::command]
 pub async fn ram_apps() -> Vec<AppMem> {
-    tauri::async_runtime::spawn_blocking(|| memory::top_apps(24)).await.unwrap_or_default()
+    tauri::async_runtime::spawn_blocking(|| memory::top_apps(usize::MAX)).await.unwrap_or_default()
 }

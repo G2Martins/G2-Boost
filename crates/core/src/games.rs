@@ -141,7 +141,8 @@ fn main_exe_in(dir: &Path) -> Option<PathBuf> {
                 continue;
             };
             let name = e.file_name().to_string_lossy().to_ascii_lowercase();
-            if ty.is_dir() && !ty.is_symlink() && depth < 3 {
+            // `<game>_Data`: what a Unity game ships inside itself (plug-ins, workers), never the game.
+            if ty.is_dir() && !ty.is_symlink() && depth < 3 && !name.ends_with("_data") {
                 stack.push((e.path(), depth + 1));
             } else if ty.is_file() && name.ends_with(".exe") && !NOT_GAME_EXE.iter().any(|w| name.contains(w)) {
                 let size = e.metadata().map(|m| m.len()).unwrap_or(0);
@@ -330,7 +331,34 @@ pub(crate) fn merge(lists: Vec<Vec<InstalledGame>>) -> Vec<InstalledGame> {
 
 /// Every installed game, plus the executables the user added (`settings.game_exes`).
 pub fn installed(custom_exes: &[String]) -> Vec<InstalledGame> {
-    merge(vec![steam_games(), epic_games(), gog_games(), ubisoft_games(), publisher_games(), custom_games(custom_exes)])
+    let mut games = merge(vec![steam_games(), epic_games(), gog_games(), ubisoft_games(), publisher_games(), custom_games(custom_exes)]);
+    let ran = ran_as_games();
+    for g in &mut games {
+        // Only where the launcher opens the game: elsewhere `main_exe` is what starts it, and a
+        // Riot game started without its client does not open.
+        if matches!(launch_target(g), Some(LaunchTarget::Uri(_)))
+            && let Some(exe) = g.install_dir.as_deref().and_then(|d| ran_in(&ran, d))
+        {
+            g.main_exe = Some(exe);
+        }
+    }
+    games
+}
+
+/// The programs Windows itself saw running as games (its Game Mode list, this user).
+fn ran_as_games() -> Vec<String> {
+    const KEY: &str = r"System\GameConfigStore\Children";
+    registry::subkeys(Root::Hkcu, KEY)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|k| reg_str(Root::Hkcu, &format!(r"{KEY}\{k}"), "MatchedExeFullPath"))
+        .collect()
+}
+
+/// The largest of them inside `dir`. What really ran beats the guess by size: Counter-Strike 2
+/// ships tools six times bigger than cs2.exe.
+fn ran_in(ran: &[String], dir: &str) -> Option<String> {
+    ran.iter().filter_map(|p| exe_ok(p, Some(dir))).max_by_key(|p| std::fs::metadata(p).map_or(0, |m| m.len()))
 }
 
 /* ---------------- executables the user picked ---------------- */
@@ -736,6 +764,32 @@ mod tests {
         assert_eq!(exe_ok(&exe, Some(&format!("{d}x"))), None, "a sibling folder with the same prefix");
         assert_eq!(exe_ok(&format!(r"{d}\bin\Missing.exe"), Some(&d)), None, "must exist");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_exe_windows_saw_running_wins_over_the_biggest_file() {
+        let dir = std::env::temp_dir().join(format!("g2boost-ran-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("import_tool.exe"), vec![0u8; 900 * 1024]).unwrap();
+        std::fs::write(dir.join("cs2.exe"), vec![0u8; 600 * 1024]).unwrap();
+        let d = dir.to_string_lossy().into_owned();
+        std::fs::create_dir_all(dir.join("Game_Data")).unwrap();
+        std::fs::write(dir.join(r"Game_Data\worker.exe"), vec![0u8; 2 << 20]).unwrap();
+        assert_eq!(main_exe_in(&dir), Some(dir.join("import_tool.exe")), "the guess alone is wrong here");
+        let cs2 = format!(r"{d}\cs2.exe");
+        let ran = vec![r"C:\Other\game.exe".to_string(), format!(r"{d}\deleted.exe"), cs2.clone()];
+        assert_eq!(ran_in(&ran, &d), Some(cs2));
+        assert_eq!(ran_in(&[], &d), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `cargo test -p g2boost-core -- games::tests::live_exes --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn live_exes() {
+        for g in installed(&[]) {
+            println!("{} [{:?}] {:?}", g.name, g.launcher, g.main_exe);
+        }
     }
 
     #[test]
