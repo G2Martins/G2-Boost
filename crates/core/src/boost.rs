@@ -402,6 +402,13 @@ const TASKS_FEEDBACK: &[(&str, &str)] = &[
 
 const EDGE: &str = r"SOFTWARE\Policies\Microsoft\Edge";
 const EDGE_BACKGROUND_OFF: &[RegOp] = &[policy(HKLM, EDGE, "StartupBoostEnabled", 0), policy(HKLM, EDGE, "BackgroundModeEnabled", 0)];
+/// Pages drawn by the graphics card whatever the browser's own switch says. It also greys that
+/// switch out, so undoing it here is the way back.
+const BROWSER_GPU_ON: &[RegOp] = &[
+    policy(HKLM, EDGE, "HardwareAccelerationModeEnabled", 1),
+    policy(HKLM, r"SOFTWARE\Policies\Google\Chrome", "HardwareAccelerationModeEnabled", 1),
+    policy(HKLM, r"SOFTWARE\Policies\BraveSoftware\Brave", "HardwareAccelerationModeEnabled", 1),
+];
 const EDGE_AI_OFF: &[RegOp] = &[
     policy(HKLM, EDGE, "HubsSidebarEnabled", 0),
     policy(HKLM, EDGE, "CopilotPageContext", 0),
@@ -673,6 +680,7 @@ pub const TWEAKS: &[Tweak] = &[
     tw("accessibility_shortcuts_off", false, false, Gaming, Kind::AccessKeys),
     // Round 11: fewer background processes.
     tw("background_apps_off", true, false, Performance, Kind::Registry(BACKGROUND_APPS_OFF)),
+    tw("browser_gpu_on", true, false, Performance, Kind::Registry(BROWSER_GPU_ON)),
 ];
 
 pub fn find(id: &str) -> Result<&'static Tweak, BoostError> {

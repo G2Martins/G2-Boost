@@ -2,7 +2,7 @@
 //! the fixes that run here. The speed test runs in the webview; Wi-Fi, devices, DNS ranking and
 //! per-app usage reuse their own commands.
 
-use g2boost_core::{dns, nicpower, system};
+use g2boost_core::{browser, dns, nicpower, system};
 
 #[derive(serde::Serialize)]
 pub struct PcView {
@@ -13,6 +13,8 @@ pub struct PcView {
     nic_power: Option<nicpower::NicPower>,
     /// A NIC power backup exists (the Undo button).
     nic_backup: bool,
+    /// Open browsers drawing pages without the graphics card: slow pages on a fast line.
+    browsers_without_gpu: Vec<&'static str>,
     elevated: bool,
 }
 
@@ -23,7 +25,7 @@ pub async fn netdiag_pc() -> Result<PcView, String> {
         let adapter = all.iter().find(|a| a.primary).cloned();
         let nic_power = adapter.as_ref().and_then(|a| nicpower::for_adapter(&a.guid));
         let vpns = all.iter().filter(|a| a.vpn).map(|a| a.description.clone()).collect();
-        Ok(PcView { adapter, vpns, nic_power, nic_backup: nicpower::has_backup(), elevated: system::is_elevated() })
+        Ok(PcView { adapter, vpns, nic_power, nic_backup: nicpower::has_backup(), browsers_without_gpu: browser::without_gpu(), elevated: system::is_elevated() })
     })
     .await
 }

@@ -7,19 +7,19 @@
 //! so the app still starts on older builds and DNS changes report `unsupported_windows`.
 
 use std::collections::BTreeMap;
-use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddrV4, UdpSocket};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use windows::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS};
 use windows::Win32::NetworkManagement::IpHelper::{
-    DNS_INTERFACE_SETTINGS, DNS_INTERFACE_SETTINGS_VERSION1, DNS_SETTING_NAMESERVER, GAA_FLAG_INCLUDE_GATEWAYS,
+    DNS_INTERFACE_SETTINGS, DNS_INTERFACE_SETTINGS_VERSION1, DNS_SETTING_IPV6, DNS_SETTING_NAMESERVER, GAA_FLAG_INCLUDE_GATEWAYS,
     GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_MULTICAST, GetAdaptersAddresses, GetBestInterface, IF_TYPE_SOFTWARE_LOOPBACK,
     IP_ADAPTER_ADDRESSES_LH,
 };
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
-use windows::Win32::Networking::WinSock::{AF_INET, AF_UNSPEC, SOCKADDR_IN, SOCKET_ADDRESS};
+use windows::Win32::Networking::WinSock::{AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6, SOCKET_ADDRESS};
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::core::{GUID, PCWSTR, PWSTR};
 
@@ -38,6 +38,20 @@ pub const PROVIDERS: &[(&str, &str, [u8; 4], [u8; 4])] = &[
     ("verisign", "Verisign", [64, 6, 64, 6], [64, 6, 65, 6]),
     ("comodo", "Comodo", [8, 26, 56, 26], [8, 20, 247, 20]),
     ("neustar", "Neustar", [156, 154, 70, 5], [156, 154, 71, 5]),
+];
+
+/// The same resolvers over IPv6 (Comodo has none). Windows asks the IPv6 servers it got from the
+/// router too, often first: changing only IPv4 leaves part of the lookups where they were.
+const PROVIDERS6: &[(&str, [&str; 2])] = &[
+    ("cloudflare", ["2606:4700:4700::1111", "2606:4700:4700::1001"]),
+    ("quad9", ["2620:fe::fe", "2620:fe::9"]),
+    ("google", ["2001:4860:4860::8888", "2001:4860:4860::8844"]),
+    ("nextdns", ["2a07:a8c0::", "2a07:a8c1::"]),
+    ("opendns", ["2620:119:35::35", "2620:119:53::53"]),
+    ("controld", ["2606:1a40::", "2606:1a40:1::"]),
+    ("adguard", ["2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"]),
+    ("verisign", ["2620:74:1b::1:1", "2620:74:1c::2:2"]),
+    ("neustar", ["2610:a1:1018::5", "2610:a1:1019::5"]),
 ];
 
 /// Popular names (cached at every big resolver): measures resolver round-trip, not recursion.
@@ -102,6 +116,9 @@ pub fn query_ms(server: Ipv4Addr, name: &str, timeout: Duration) -> Option<f64> 
     }
 }
 
+/// The row of [`rank`] for the DNS this PC uses now, when it is none of [`PROVIDERS`].
+pub const CURRENT: &str = "current";
+
 #[derive(Debug, Clone, Serialize)]
 pub struct RankEntry {
     pub id: &'static str,
@@ -122,14 +139,17 @@ fn median(mut v: Vec<f64>) -> Option<f64> {
     Some(if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 })
 }
 
-/// Measure every provider in parallel (`samples` queries each, rotating names) and sort fastest first.
+/// Measure every provider in parallel (`samples` queries each, rotating names) and sort fastest
+/// first. The DNS in use now is measured too (the comparison people want to see).
 pub fn rank(samples: u32) -> Vec<RankEntry> {
     let samples = samples.clamp(1, 10);
+    let now = adapters().into_iter().next().filter(|a| a.provider.is_none() && !a.dns.is_empty());
     let handles: Vec<_> = PROVIDERS
         .iter()
-        .map(|&(id, name, p, s)| {
+        .map(|&(id, name, p, s)| (id, name, Ipv4Addr::from(p), Ipv4Addr::from(s)))
+        .chain(now.map(|a| (CURRENT, "", a.dns[0], a.dns.get(1).copied().unwrap_or(a.dns[0]))))
+        .map(|(id, name, primary, secondary)| {
             std::thread::spawn(move || {
-                let primary = Ipv4Addr::from(p);
                 // One warm-up query (ARP/route cache), not counted.
                 let _ = query_ms(primary, PROBE_NAMES[0], Duration::from_millis(800));
                 let mut ok = Vec::new();
@@ -139,7 +159,7 @@ pub fn rank(samples: u32) -> Vec<RankEntry> {
                     }
                 }
                 let loss_pct = 100.0 * f64::from(samples - ok.len() as u32) / f64::from(samples);
-                RankEntry { id, name, primary, secondary: Ipv4Addr::from(s), median_ms: median(ok), loss_pct }
+                RankEntry { id, name, primary, secondary, median_ms: median(ok), loss_pct }
             })
         })
         .collect();
@@ -163,11 +183,14 @@ pub struct Adapter {
     pub description: String,
     /// DNS servers in use (IPv4), whether static or from DHCP.
     pub dns: Vec<Ipv4Addr>,
+    /// The IPv6 ones (usually the router's, learned on its own), without the old site-local defaults.
+    pub dns6: Vec<Ipv6Addr>,
     pub gateway: Option<Ipv4Addr>,
     /// Static servers configured on the interface (empty = automatic/DHCP).
     pub static_dns: Vec<Ipv4Addr>,
     /// Which provider the current servers belong to, if any.
     pub provider: Option<&'static str>,
+    pub provider6: Option<&'static str>,
     pub link_mbps: u64,
     /// The interface Windows routes internet traffic through (`GetBestInterface` to a public IP).
     pub primary: bool,
@@ -213,6 +236,21 @@ pub(crate) fn sockaddr_v4(sa: &SOCKET_ADDRESS) -> Option<Ipv4Addr> {
     }
 }
 
+fn sockaddr_v6(sa: &SOCKET_ADDRESS) -> Option<Ipv6Addr> {
+    if sa.lpSockaddr.is_null() {
+        return None;
+    }
+    // SAFETY: as in `sockaddr_v4`.
+    let ip = unsafe {
+        if (*sa.lpSockaddr).sa_family != AF_INET6 {
+            return None;
+        }
+        Ipv6Addr::from((*(sa.lpSockaddr as *const SOCKADDR_IN6)).sin6_addr.u.Byte)
+    };
+    // fec0::/10: what Windows lists when there is no IPv6 DNS at all.
+    (ip.segments()[0] & 0xffc0 != 0xfec0).then_some(ip)
+}
+
 pub(crate) fn pwstr(p: PWSTR) -> String {
     if p.is_null() {
         return String::new();
@@ -226,7 +264,7 @@ fn parse_guid(s: &str) -> Option<GUID> {
     GUID::try_from(t).ok()
 }
 
-fn parse_list(s: &str) -> Vec<Ipv4Addr> {
+fn parse_list<T: std::str::FromStr>(s: &str) -> Vec<T> {
     s.split([',', ' ', ';']).filter_map(|x| x.trim().parse().ok()).collect()
 }
 
@@ -266,11 +304,13 @@ fn dns_api() -> Option<&'static DnsApi> {
 }
 
 /// Static servers configured on the interface (`NameServer`), empty when automatic or unsupported.
-fn static_servers(guid: &GUID) -> Vec<Ipv4Addr> {
+/// `T` says which list: the IPv4 one, or the IPv6 one with `ipv6`.
+fn static_servers<T: std::str::FromStr>(guid: &GUID, ipv6: bool) -> Vec<T> {
     let Some(api) = dns_api() else {
         return Vec::new();
     };
-    let mut s = DNS_INTERFACE_SETTINGS { Version: DNS_INTERFACE_SETTINGS_VERSION1, ..Default::default() };
+    let flags = if ipv6 { u64::from(DNS_SETTING_IPV6) } else { 0 };
+    let mut s = DNS_INTERFACE_SETTINGS { Version: DNS_INTERFACE_SETTINGS_VERSION1, Flags: flags, ..Default::default() };
     // SAFETY: the API allocates the strings; its own free function releases them.
     unsafe {
         if (api.get)(*guid, &mut s) != ERROR_SUCCESS.0 {
@@ -285,6 +325,11 @@ fn static_servers(guid: &GUID) -> Vec<Ipv4Addr> {
 pub fn provider_of(servers: &[Ipv4Addr]) -> Option<&'static str> {
     let first = servers.first()?;
     PROVIDERS.iter().find(|(_, _, p, s)| Ipv4Addr::from(*p) == *first || Ipv4Addr::from(*s) == *first).map(|(id, ..)| *id)
+}
+
+fn provider6_of(servers: &[Ipv6Addr]) -> Option<&'static str> {
+    let first = servers.first()?;
+    PROVIDERS6.iter().find(|(_, ips)| ips.iter().any(|i| i.parse() == Ok(*first))).map(|(id, _)| *id)
 }
 
 /// Interface index of the route to the internet (what multi-NIC/VPN machines actually use).
@@ -325,11 +370,13 @@ pub fn adapters() -> Vec<Adapter> {
                 continue;
             }
             let guid_str = if a.AdapterName.is_null() { String::new() } else { a.AdapterName.to_string().unwrap_or_default() };
-            let mut dns = Vec::new();
+            let (mut dns, mut dns6) = (Vec::new(), Vec::new());
             let mut d = a.FirstDnsServerAddress;
             while !d.is_null() {
                 if let Some(ip) = sockaddr_v4(&(*d).Address) {
                     dns.push(ip);
+                } else if let Some(ip) = sockaddr_v6(&(*d).Address) {
+                    dns6.push(ip);
                 }
                 d = (*d).Next;
             }
@@ -343,7 +390,7 @@ pub fn adapters() -> Vec<Adapter> {
             if gateway.is_none() && dns.is_empty() {
                 continue;
             }
-            let static_dns = parse_guid(&guid_str).map(|g| static_servers(&g)).unwrap_or_default();
+            let static_dns = parse_guid(&guid_str).map(|g| static_servers(&g, false)).unwrap_or_default();
             let (mut ipv4, mut prefix) = (None, 0u8);
             let mut u = a.FirstUnicastAddress;
             while !u.is_null() && ipv4.is_none() {
@@ -360,12 +407,14 @@ pub fn adapters() -> Vec<Adapter> {
             out.push(Adapter {
                 primary,
                 provider: provider_of(&dns),
+                provider6: provider6_of(&dns6),
                 guid: guid_str,
                 name: pwstr(a.FriendlyName),
                 kind: adapter_kind(a.IfType),
                 vpn: is_vpn(a.IfType, &description),
                 description,
                 dns,
+                dns6,
                 gateway,
                 static_dns,
                 link_mbps: a.TransmitLinkSpeed / 1_000_000,
@@ -387,6 +436,9 @@ pub fn adapters() -> Vec<Adapter> {
 struct Backup {
     /// adapter GUID → previous static NameServer string ("" = automatic).
     previous: BTreeMap<String, String>,
+    /// The same for the IPv6 list, only when [`apply`] changed it.
+    #[serde(default)]
+    previous6: BTreeMap<String, String>,
 }
 
 /// In the protected store when elevated (`protect::state_dir`): restore feeds it to an admin API.
@@ -403,12 +455,12 @@ fn save_backup(b: &Backup) -> Result<(), DnsError> {
     Ok(())
 }
 
-fn set_name_servers(guid: &GUID, servers: &str) -> Result<(), DnsError> {
+fn set_name_servers(guid: &GUID, servers: &str, ipv6: bool) -> Result<(), DnsError> {
     let api = dns_api().ok_or(DnsError::Unsupported)?;
     let mut w = wide(servers);
     let s = DNS_INTERFACE_SETTINGS {
         Version: DNS_INTERFACE_SETTINGS_VERSION1,
-        Flags: u64::from(DNS_SETTING_NAMESERVER),
+        Flags: u64::from(DNS_SETTING_NAMESERVER | if ipv6 { DNS_SETTING_IPV6 } else { 0 }),
         NameServer: PWSTR(w.as_mut_ptr()),
         ..Default::default()
     };
@@ -421,16 +473,19 @@ fn set_name_servers(guid: &GUID, servers: &str) -> Result<(), DnsError> {
     }
 }
 
-fn adapter_guid(guid: &str) -> Result<GUID, DnsError> {
+fn live_adapter(guid: &str) -> Result<(GUID, Adapter), DnsError> {
     // Hostile caller: the GUID must be one of the live adapters.
-    if !adapters().iter().any(|a| a.guid.eq_ignore_ascii_case(guid)) {
-        return Err(DnsError::UnknownAdapter);
-    }
-    parse_guid(guid).ok_or(DnsError::UnknownAdapter)
+    let a = adapters().into_iter().find(|a| a.guid.eq_ignore_ascii_case(guid)).ok_or(DnsError::UnknownAdapter)?;
+    Ok((parse_guid(guid).ok_or(DnsError::UnknownAdapter)?, a))
+}
+
+fn joined<T: ToString>(ips: &[T]) -> String {
+    ips.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")
 }
 
 /// Point `guid` at a catalog provider (admin). Never an arbitrary address: the provider id is
-/// looked up in [`PROVIDERS`] here. The previous static setting is saved once.
+/// looked up in [`PROVIDERS`] here. The previous static setting is saved once. An adapter that
+/// also has IPv6 DNS servers gets the provider's IPv6 ones (else Windows keeps asking the router).
 pub fn apply(guid: &str, provider: &str) -> Result<(), DnsError> {
     let &(_, _, p, s) = PROVIDERS.iter().find(|(id, ..)| *id == provider).ok_or(DnsError::UnknownProvider)?;
     let (primary, secondary) = (Ipv4Addr::from(p), Ipv4Addr::from(s));
@@ -438,15 +493,34 @@ pub fn apply(guid: &str, provider: &str) -> Result<(), DnsError> {
         return Err(DnsError::NeedsAdmin);
     }
     dns_api().ok_or(DnsError::Unsupported)?;
-    let g = adapter_guid(guid)?;
+    let (g, a) = live_adapter(guid)?;
+    let ipv6 = PROVIDERS6.iter().find(|(id, _)| *id == provider && !a.dns6.is_empty());
     let mut b = load_backup();
     if !b.previous.contains_key(guid) {
-        let prev = static_servers(&g).iter().map(|ip| ip.to_string()).collect::<Vec<_>>().join(",");
-        b.previous.insert(guid.to_string(), prev);
+        b.previous.insert(guid.to_string(), joined(&static_servers::<Ipv4Addr>(&g, false)));
         save_backup(&b)?;
     }
-    set_name_servers(&g, &format!("{primary},{secondary}"))?;
+    if ipv6.is_some() && !b.previous6.contains_key(guid) {
+        b.previous6.insert(guid.to_string(), joined(&static_servers::<Ipv6Addr>(&g, true)));
+        save_backup(&b)?;
+    }
+    set_name_servers(&g, &format!("{primary},{secondary}"), false)?;
+    if let Some((_, ips)) = ipv6 {
+        set_name_servers(&g, &ips.join(","), true)?;
+    }
     crate::cleanup::flush_dns_cache();
+    Ok(())
+}
+
+/// Only server addresses of that family, separated by commas (the backup file is data, not trust).
+fn check_servers(list: &str, ipv6: bool) -> Result<(), DnsError> {
+    for ip in list.split([',', ' ']).filter(|s| !s.is_empty()) {
+        let a: IpAddr = ip.parse().map_err(|_| DnsError::InvalidAddress)?;
+        let broadcast = matches!(a, IpAddr::V4(v) if v.is_broadcast());
+        if a.is_ipv6() != ipv6 || broadcast || a.is_unspecified() || a.is_multicast() || a.is_loopback() {
+            return Err(DnsError::InvalidAddress);
+        }
+    }
     Ok(())
 }
 
@@ -456,20 +530,22 @@ pub fn restore(guid: &str) -> Result<(), DnsError> {
     if !system::is_elevated() {
         return Err(DnsError::NeedsAdmin);
     }
-    let g = adapter_guid(guid)?;
+    let (g, _) = live_adapter(guid)?;
     let mut b = load_backup();
+    let prev6 = b.previous6.remove(guid);
     let Some(prev) = b.previous.remove(guid) else {
         return Err(DnsError::UnknownAdapter);
     };
     // The backup file is user-writable (rule zero): validate every address before the admin API.
     // Empty string = the adapter was on automatic/DHCP originally, which is a valid thing to restore.
-    for ip in prev.split([',', ' ']).filter(|s| !s.is_empty()) {
-        let a: Ipv4Addr = ip.parse().map_err(|_| DnsError::InvalidAddress)?;
-        if a.is_unspecified() || a.is_broadcast() || a.is_multicast() || a.is_loopback() {
-            return Err(DnsError::InvalidAddress);
-        }
+    check_servers(&prev, false)?;
+    if let Some(p6) = &prev6 {
+        check_servers(p6, true)?;
     }
-    set_name_servers(&g, &prev)?;
+    set_name_servers(&g, &prev, false)?;
+    if let Some(p6) = &prev6 {
+        set_name_servers(&g, p6, true)?;
+    }
     save_backup(&b)?;
     crate::cleanup::flush_dns_cache();
     Ok(())
@@ -513,7 +589,7 @@ mod tests {
         assert!(!is_reply(&reply, 0x1234), "NXDOMAIN rejected");
         assert_eq!(median(vec![3.0, 1.0, 2.0]), Some(2.0));
         assert_eq!(median(vec![]), None);
-        assert_eq!(parse_list("1.1.1.1,1.0.0.1 x"), vec![Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(1, 0, 0, 1)]);
+        assert_eq!(parse_list::<Ipv4Addr>("1.1.1.1,1.0.0.1 x"), vec![Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(1, 0, 0, 1)]);
         assert_eq!(provider_of(&[Ipv4Addr::new(1, 0, 0, 1)]), Some("cloudflare"));
     }
 
@@ -531,7 +607,24 @@ mod tests {
         if !system::is_elevated() {
             assert!(matches!(apply(&a[0].guid, "cloudflare"), Err(DnsError::NeedsAdmin)));
         }
-        assert!(matches!(adapter_guid("{00000000-0000-0000-0000-000000000000}"), Err(DnsError::UnknownAdapter)));
+        assert!(matches!(live_adapter("{00000000-0000-0000-0000-000000000000}"), Err(DnsError::UnknownAdapter)));
+    }
+
+    #[test]
+    fn ipv6_table_and_backup_check() {
+        for (id, ips) in PROVIDERS6 {
+            assert!(PROVIDERS.iter().any(|(p, ..)| p == id), "{id} is a provider");
+            let parsed: Vec<Ipv6Addr> = parse_list(&ips.join(","));
+            assert_eq!(parsed.len(), 2, "{id}: both addresses parse");
+            assert_eq!(provider6_of(&parsed), Some(*id));
+        }
+        assert!(check_servers("", false).is_ok() && check_servers("", true).is_ok(), "automatic");
+        assert!(check_servers("1.1.1.1,1.0.0.1", false).is_ok() && check_servers("2620:fe::fe", true).is_ok());
+        for (bad, v6) in [("2620:fe::fe", false), ("1.1.1.1", true), ("127.0.0.1", false), ("::1", true), ("255.255.255.255", false), ("x", false)] {
+            assert!(check_servers(bad, v6).is_err(), "{bad}");
+        }
+        let old: Backup = serde_json::from_str(r#"{"previous":{"{A}":""}}"#).unwrap(); // written before IPv6
+        assert!(old.previous6.is_empty() && old.previous.contains_key("{A}"));
     }
 
     /// Live ranking against the real resolvers (network). Run by hand with --ignored --nocapture.
@@ -542,7 +635,7 @@ mod tests {
             eprintln!("{:<10} {:>15} median={:?} loss={:.0}%", e.name, e.primary, e.median_ms.map(|m| (m * 10.0).round() / 10.0), e.loss_pct);
         }
         for a in adapters() {
-            eprintln!("adapter {} dns={:?} static={:?} gw={:?} provider={:?}", a.name, a.dns, a.static_dns, a.gateway, a.provider);
+            eprintln!("adapter {} dns={:?} dns6={:?} static={:?} gw={:?} provider={:?}/{:?}", a.name, a.dns, a.dns6, a.static_dns, a.gateway, a.provider, a.provider6);
         }
     }
 }

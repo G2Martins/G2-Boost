@@ -8,6 +8,7 @@ pub mod advisor;
 pub mod apps;
 pub mod boost;
 pub mod boottime;
+pub mod browser;
 pub mod cleanup;
 pub mod context;
 pub mod disk;

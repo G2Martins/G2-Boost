@@ -550,6 +550,18 @@ async fn exe_icon(cache: State<'_, IconCache>, path: String) -> Result<Option<St
     Ok(icon)
 }
 
+/// The name a program gives itself (same path rules as `exe_icon`; the webview caches it).
+#[tauri::command]
+async fn exe_name(path: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || g2boost_core::icons::exe_description(&path)).await.map_err(|e| e.to_string())
+}
+
+/// PC Boost › Navegador: what weighs on each installed browser (read-only).
+#[tauri::command]
+async fn browser_report() -> Result<Vec<g2boost_core::browser::Browser>, String> {
+    tauri::async_runtime::spawn_blocking(g2boost_core::browser::report).await.map_err(|e| e.to_string())
+}
+
 /* ---------------- network usage, Wi-Fi ---------------- */
 
 #[derive(serde::Serialize)]
@@ -2661,6 +2673,8 @@ pub fn run() {
             net_usage,
             net_usage_stop,
             exe_icon,
+            exe_name,
+            browser_report,
             wifi_report,
             disk_health,
             privacy_access,

@@ -101,6 +101,8 @@ pub struct Env {
     pub exposure: Option<crate::exposure::Report>,
     /// Link power saving of the adapter carrying internet traffic.
     pub nic_power: Option<crate::nicpower::NicPower>,
+    /// Open browsers drawing their pages with the processor.
+    pub browsers_without_gpu: Vec<&'static str>,
     /// Firmware/Windows requirements of the installed games' anti-cheats.
     pub anticheat: Option<crate::anticheat::Readiness>,
 }
@@ -124,6 +126,7 @@ pub fn env(p: &Profile, sample: Option<Sample>, winsat: Option<WinSat>) -> Env {
         cpu_temp_c,
         exposure: Some(crate::exposure::quick()),
         nic_power: crate::nicpower::primary(),
+        browsers_without_gpu: crate::browser::without_gpu(),
     }
 }
 
@@ -270,6 +273,9 @@ pub fn analyze(p: &Profile, e: &Env) -> Report {
     }
     if let Some(n) = e.nic_power.as_ref().filter(|n| !n.on.is_empty()) {
         f.push(finding("nic_power_saving", Severity::Info, Kind::FreeFix, &[("adapter", n.name.clone()), ("count", n.on.len().to_string())]));
+    }
+    if !e.browsers_without_gpu.is_empty() && !p.gpus.is_empty() {
+        f.push(finding("browser_no_gpu", Severity::Warn, Kind::FreeFix, &[("names", e.browsers_without_gpu.join(", "))]));
     }
     if let (Some(free), Some(total)) = (e.system_free_bytes, e.system_total_bytes)
         && total > 0
@@ -466,6 +472,9 @@ mod tests {
         let sev = |r: &Report, id: &str| r.findings.iter().find(|f| f.id == id).map(|f| f.severity);
         assert_eq!(sev(&r, "sata_system_with_nvme"), Some(Severity::Warn), "17 % free on a small SATA: louder");
         assert!(!got.contains(&"nic_power_saving"), "unknown adapter: nothing said");
+        assert!(!got.contains(&"browser_no_gpu"), "no browser open: nothing said");
+        let slow = Env { browsers_without_gpu: vec!["Microsoft Edge"], ..e.clone() };
+        assert_eq!(sev(&analyze(&machine(), &slow), "browser_no_gpu"), Some(Severity::Warn));
         let roomy = Env { system_free_bytes: Some(100 << 30), ..e.clone() };
         assert_eq!(sev(&analyze(&machine(), &roomy), "sata_system_with_nvme"), Some(Severity::Info), "45 % free: still a tip");
 

@@ -88,6 +88,8 @@ const PREFERENCE: &[&str] = &[
     // the High preset, not counted as pending. Store apps in the background is a trade (their
     // notifications and sync wait for the window), not a measured gain.
     "network_latency", "mmcss", "background_apps_off",
+    // Round 12: only helps where the browser's own switch is off (the advisor says so when it is).
+    "browser_gpu_on",
 ];
 
 /// Printers that print to a file or app, not paper: they need the Spooler but no device.

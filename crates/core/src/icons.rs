@@ -7,11 +7,11 @@ use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA, IWICImagingFactory,
     WICBitmapEncoderNoCache,
 };
-use windows::Win32::Foundation::S_OK;
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, STATFLAG_NONAME, STREAM_SEEK_SET};
-use windows::Win32::UI::Shell::{ExtractIconExW, SHCreateMemStream, SHDefExtractIconW};
+use windows::Win32::Foundation::{PROPERTYKEY, S_OK};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, STATFLAG_NONAME, STREAM_SEEK_SET};
+use windows::Win32::UI::Shell::{ExtractIconExW, IShellItem2, SHCreateItemFromParsingName, SHCreateMemStream, SHDefExtractIconW};
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, HICON};
-use windows::core::PCWSTR;
+use windows::core::{GUID, PCWSTR};
 
 use crate::registry::wide;
 
@@ -230,6 +230,26 @@ pub fn exe_data_url(path: &str) -> Option<String> {
     Some(data_url(&png))
 }
 
+/// The name a program gives itself ("Microsoft Edge" for `msedge.exe`), in the Windows language
+/// when it has one. The author of the file writes it: show it next to the file name, never alone
+/// where trust matters. Read through the shell's item properties (no `version.dll` to plant).
+pub fn exe_description(path: &str) -> Option<String> {
+    const FILE_DESCRIPTION: PROPERTYKEY =
+        PROPERTYKEY { fmtid: GUID::from_u128(0x0cef7d53_fa64_11d1_a203_0000f81fedee), pid: 3 };
+    let w = wide(&local_exe(path)?.to_string_lossy());
+    let _com = crate::tasksched::Com::init().ok()?;
+    // SAFETY: `w` is NUL-terminated and outlives the call; the returned string is freed once.
+    let text = unsafe {
+        let item: IShellItem2 = SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None).ok()?;
+        let raw = item.GetString(&FILE_DESCRIPTION).ok()?;
+        let text = raw.to_string().ok();
+        CoTaskMemFree(Some(raw.as_ptr().cast()));
+        text?
+    };
+    let text: String = text.chars().filter(|c| !c.is_control()).take(80).collect();
+    Some(text.trim().to_string()).filter(|t| !t.is_empty())
+}
+
 /// `data:image/png;base64,…`
 pub fn data_url(png: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -278,6 +298,7 @@ mod tests {
         let explorer = format!(r"{win}\explorer.exe");
         assert!(local_exe(&explorer).is_some());
         assert!(exe_data_url(&explorer).is_some_and(|u| u.starts_with("data:image/png;base64,")));
+        assert!(exe_description(&explorer).is_some_and(|d| d.contains("Windows")), "explorer names itself");
         for bad in [
             r"\\server\share\app.exe",
             r"\\?\C:\Windows\explorer.exe",
@@ -291,6 +312,7 @@ mod tests {
         ] {
             assert!(local_exe(bad).is_none(), "{bad}");
             assert!(exe_data_url(bad).is_none(), "{bad}");
+            assert!(exe_description(bad).is_none(), "{bad}");
         }
         assert_eq!(package_of(r"C:\Program Files\WindowsApps\Foo.Bar_1.0.0.0_x64__abc\app\x.exe"), Some("Foo.Bar_1.0.0.0_x64__abc"));
         assert_eq!(package_of(r"C:\Program Files\App\x.exe"), None);
