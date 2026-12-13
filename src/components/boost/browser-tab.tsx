@@ -209,7 +209,7 @@ export function BrowserTab({ elevated }: { elevated: boolean }) {
                   }))}
               />
             ) : null}
-            <div className="mt-auto space-y-2.5 border-t border-border pt-3 text-xs">
+            <div className="mt-auto space-y-2.5 border-t border-border pt-3 text-xs empty:hidden">
               {b.id === "edge" && preload && preload.status !== "unavailable" ? (
                 <div className="flex items-center gap-3">
                   <span className="min-w-0 flex-1">
@@ -227,18 +227,20 @@ export function BrowserTab({ elevated }: { elevated: boolean }) {
                   />
                 </div>
               ) : null}
-              <div className="flex items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="font-semibold">
-                    {t("browser.cache", { size: formatBytes(b.cache_bytes, locale) })}
+              {b.cache_bytes < 50e6 ? null : (
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold">
+                      {t("browser.cache", { size: formatBytes(b.cache_bytes, locale) })}
+                    </span>
+                    <span className="block text-muted-foreground">{t("browser.cache.note")}</span>
                   </span>
-                  <span className="block text-muted-foreground">{t("browser.cache.note")}</span>
-                </span>
-                <Button size="sm" variant="outline" onClick={() => goTo("cleanup", "monthly")}>
-                  <Eraser className="size-3.5" />
-                  {t("browser.cache.go")}
-                </Button>
-              </div>
+                  <Button size="sm" variant="outline" onClick={() => goTo("cleanup", "monthly")}>
+                    <Eraser className="size-3.5" />
+                    {t("browser.cache.go")}
+                  </Button>
+                </div>
+              )}
             </div>
           </Card>
         ))}

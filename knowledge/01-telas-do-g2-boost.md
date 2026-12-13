@@ -19,6 +19,6 @@ Quando o app resolve, aponte a tela exata (nome como aparece no menu, em pt-BR o
 - **Conexões:** chave de cada provedor de IA (Cofre do Windows), botão Testar (lista os modelos sem gastar créditos e mostra se a chave funciona, está sem cota ou é inválida) e o modelo; Skills (SKILL.md colado, escolhido ou arrastado; entra desligada, só o texto é lido, nada roda); MCP: conectar o G2 Boost ao Claude Desktop, Claude Code, Cursor e VS Code, e a lista só leitura dos servidores MCP que esses apps iniciam neste PC (selo para quem baixa pacote da internet a cada início ou aponta para programa que não existe). Para remover um servidor de terceiro, o caminho é o app dono dele.
 - **Configurações:** rotinas (limpeza agendada, limpar RAM ao abrir jogo, iniciar com o Windows na bandeja), ponto de restauração antes de preset, permissão de pesquisa na web da Luli.
 
-Itens que pedem administrador mostram "Elevar (administrador)": o app reabre elevado na mesma tela.
+Itens que pedem administrador mostram "Abrir como administrador": o app reabre com a permissão na mesma tela.
 
 Pelo Claude Desktop conectado ao G2 Boost, as mesmas ações existem como ferramentas: cada mudança abre uma janela de confirmação do Windows no PC e só acontece com o "Sim" da pessoa. Ações de administrador precisam do app elevado.

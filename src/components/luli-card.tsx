@@ -65,6 +65,7 @@ export function LuliCard({
     if (wantsFindings) void loadReport();
   }, [wantsFindings, loadReport]);
   const hits = (luli.report?.findings ?? []).filter((f) => findings.includes(f.id)).slice(0, 3);
+  const noKey = luli.keys[luli.provider] === false;
   return (
     <Card
       className="animate-rise flex flex-col gap-2.5 py-2.5 lg:flex-row lg:items-center"
@@ -96,16 +97,16 @@ export function LuliCard({
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5 lg:max-w-[55%] lg:justify-end">
-        {luli.keys[luli.provider] === false ? (
+        {noKey ? (
           <Button size="sm" variant="outline" onClick={() => navigate("connections")}>
             {t("luli.card.connect")}
           </Button>
         ) : null}
-        {asks.map((a) => (
+        {(noKey ? [] : asks).map((a) => (
           <button
             key={a.label}
             type="button"
-            disabled={luli.busy || luli.keys[luli.provider] === false}
+            disabled={luli.busy}
             onClick={() => ask(a)}
             className="press rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:opacity-40"
           >

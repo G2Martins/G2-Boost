@@ -382,9 +382,6 @@
   }
 
   /* Sidebar: one pill glides to the active item (JS writes translate/height). */
-  .nav-scroll {
-    scrollbar-width: thin;
-  }
   .nav-pill {
     position: absolute;
     top: 0;

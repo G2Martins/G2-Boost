@@ -220,7 +220,7 @@ export function AppShell({
         <nav
           ref={navRef}
           aria-label="main"
-          className="nav-scroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2"
+          className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2"
         >
           <span ref={pillRef} aria-hidden className="nav-pill" />
           {NAV.map((g, gi) => (

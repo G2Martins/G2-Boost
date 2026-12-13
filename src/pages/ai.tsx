@@ -70,6 +70,7 @@ export function AiPage() {
       return !v;
     });
   // Without a key the provider card is the only way forward: never hide it then.
+  const noKey = keys[provider] === false;
   const showPanel = panel || !keys[provider];
   const title = luli.history.conversations.find((c) => c.id === luli.convId)?.title;
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -197,7 +198,15 @@ export function AiPage() {
                 {messages.length === 0 && !busy ? (
                   <div className="flex flex-1 flex-col items-start justify-center gap-3 py-10">
                     <p className="font-display text-lg font-semibold">{t("ai.empty.title")}</p>
-                    <p className="max-w-xl text-sm text-muted-foreground">{t("ai.empty.body")}</p>
+                    <p className="max-w-xl text-sm text-muted-foreground">
+                      {t(noKey ? "ai.empty.no_key" : "ai.empty.body")}
+                    </p>
+                    {noKey ? (
+                      <Button variant="primary" onClick={() => navigate("connections")}>
+                        <Cable className="size-4" />
+                        {t("luli.card.connect")}
+                      </Button>
+                    ) : null}
                   </div>
                 ) : null}
                 <Fragment key={listKey}>
@@ -257,7 +266,7 @@ export function AiPage() {
               </div>
             </div>
 
-            {messages.length === 0 ? (
+            {messages.length === 0 && !noKey ? (
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {quick.map((q) => (
                   <Chip key={q} disabled={busy} onClick={() => ask(q)}>

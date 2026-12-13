@@ -18,7 +18,7 @@ A página abre na **Limpeza inteligente** ([smart-clean.md](./smart-clean.md)): 
    - **Rotina agendada** roda a limpeza em thread própria: não segura o laço de 5 s (Modo Jogo, prioridade, monitor de exposição).
 4. **Histórico** (`cleanup_history`): `%LOCALAPPDATA%\G2 Boost\history.json`, últimas 100 execuções: data, gatilho (`manual` / `routine` / `game`), duração, por categoria bytes/arquivos/pulados/erro. Sem caminhos, sem PII.
 
-Categorias com `admin` retornam `needs_admin` sem elevação; a UI mostra "Elevar (administrador)" (relança o app via `runas` nesta rota).
+Categorias com `admin` retornam `needs_admin` sem elevação; a UI mostra "Abrir como administrador" (relança o app via `runas` nesta rota).
 
 ## Catálogo
 

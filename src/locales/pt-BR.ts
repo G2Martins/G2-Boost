@@ -3,7 +3,8 @@ export const ptBR = {
   "app.name": "G2 Boost",
   "app.elevated": "Administrador",
   "app.standard": "Usuário padrão",
-  "app.standard.hint": "Ajustes de sistema pedem elevação: use o botão Elevar na tela do ajuste.",
+  "app.standard.hint":
+    "Alguns ajustes pedem administrador: a tela deles mostra o botão para reabrir o app assim.",
   "app.version": "v{version}",
 
   "nav.dashboard": "Painel",
@@ -1017,7 +1018,7 @@ export const ptBR = {
   "cleanup.trigger.test": "teste",
   "cleanup.needs_admin": "precisa de admin",
   "cleanup.elevate_hint":
-    "Categorias do sistema (Temp do Windows, WER, Windows Update, DISM, logs, dumps) precisam de administrador. Eleve o app para incluí-las.",
+    "Categorias do sistema (Temp do Windows, WER, Windows Update, DISM, logs, dumps) precisam de administrador. Abra o app como administrador para incluí-las.",
   "cleanup.error.bad_token": "A confirmação expirou. Faça a prévia de novo.",
   "cleanup.cat.temp_windows": "Temporários do Windows",
   "cleanup.cat.temp_windows.hint": "C:\\Windows\\Temp. Arquivos em uso são pulados.",
@@ -1493,13 +1494,13 @@ export const ptBR = {
   "boost.svc.other": "outro",
   "boost.svc.running": "em execução",
   "boost.svc.stopped": "parado",
-  "boost.elevate": "Elevar (administrador)",
+  "boost.elevate": "Abrir como administrador",
   "boost.elevate.hint":
-    "Serviços, plano de energia, HAGS, rede e limpeza de RAM mexem em HKLM: precisam de administrador. O app reabre elevado nesta aba.",
+    "Serviços, plano de energia, HAGS, rede e limpeza de RAM mexem no Windows inteiro: precisam de administrador. O app reabre nesta mesma aba.",
   "boost.elevated": "Executando como administrador",
   "boost.preset.applying": "Aplicando preset: {done}/{total}…",
   "boost.preset.skipped_admin":
-    "{count} ajuste(s) precisam de administrador e ficaram de fora. Eleve o app e aplique de novo.",
+    "{count} ajuste(s) precisam de administrador e ficaram de fora. Abra o app como administrador e aplique de novo.",
   "boost.error.needs_admin": "Precisa de administrador.",
   "boost.error.cancelled": "Elevação cancelada.",
   "boost.error.generic": "Falhou: {error}",
@@ -1611,7 +1612,7 @@ export const ptBR = {
   "procs.pause": "Pausar atualização",
   "procs.resume": "Retomar atualização",
   "procs.note":
-    "Processos de outro usuário ou elevados só aparecem/encerram com o app em modo administrador.",
+    "Processos de outro usuário ou abertos como administrador só aparecem e encerram com o app como administrador.",
   "procs.col.name": "Processo",
   "procs.col.ram": "Memória",
   "procs.kind.system": "Windows",
@@ -1773,9 +1774,9 @@ export const ptBR = {
   "settings.autostart.hint":
     "Cria uma tarefa agendada no logon (10 s de atraso) que abre o G2 Boost na bandeja. Nada em HKCU\\Run.",
   "settings.autostart.highest":
-    "O app está elevado: a tarefa roda com privilégios de administrador, então as rotinas de sistema e a limpeza de RAM funcionam ao iniciar.",
+    "O app está como administrador e a tarefa também vai rodar assim: as rotinas de sistema e a limpeza de RAM funcionam ao iniciar.",
   "settings.autostart.lua":
-    "Sem administrador agora: a tarefa roda como usuário comum e pula as rotinas que precisam de admin. Eleve e ligue de novo para a versão completa.",
+    "Sem administrador agora: a tarefa roda como usuário comum e pula as rotinas que precisam de admin. Abra como administrador e ligue de novo para a versão completa.",
   "settings.autostart.unsafe_folder":
     "Outros programas podem alterar a pasta do G2 Boost, então a tarefa roda como usuário comum e pula as rotinas que precisam de admin. Para a versão completa, reinstale o G2 Boost em Arquivos de Programas.",
   "settings.tray": "Fechar para a bandeja",
@@ -1879,7 +1880,7 @@ export const ptBR = {
   "maintenance.nav": "Manutenção",
   "maintenance.title": "Manutenção",
   "maintenance.subtitle": "Verificar e reparar o Windows com as ferramentas do próprio sistema",
-  "maintenance.admin.body": "Verificar e reparar o Windows só funciona com o app elevado.",
+  "maintenance.admin.body": "Verificar e reparar o Windows precisa de administrador.",
   "maintenance.order.title": "Ordem recomendada",
   "maintenance.order.hint":
     "A verificação de arquivos copia as peças boas da imagem do Windows. Se a imagem estiver danificada, repare ela primeiro.",
@@ -2445,7 +2446,7 @@ export const ptBR = {
   "updates.apps.machine.hint":
     "Instalado para todos os usuários: o instalador deve pedir permissão de administrador.",
   "updates.apps.uac":
-    "O G2 Boost não está como administrador: apps instalados para todos os usuários vão abrir o pedido de permissão do Windows, um por app. Aceite cada um ou eleve o app antes.",
+    "O G2 Boost não está como administrador: apps instalados para todos os usuários vão abrir o pedido de permissão do Windows, um por app. Aceite cada um ou abra o app como administrador antes.",
   "updates.apps.stop": "Parar depois deste",
   "updates.apps.stopping": "Para depois do app atual",
   "updates.apps.progress": "Atualizando {i} de {n}: {name}",
@@ -2491,7 +2492,7 @@ export const ptBR = {
   "updates.wu.install": "Instalar {n} selecionada(s)",
   "updates.wu.admin.title": "Instalar atualizações do Windows precisa de administrador",
   "updates.wu.admin.body":
-    "Procurar e ver o histórico funcionam assim. Para instalar, eleve o app.",
+    "Procurar e ver o histórico funcionam assim. Para instalar, abra o app como administrador.",
   "updates.wu.driver": "Driver",
   "updates.wu.mandatory": "Obrigatória",
   "updates.wu.downloaded": "Já baixada",
@@ -3825,7 +3826,7 @@ export const ptBR = {
   "profiles.apply.off_others.hint":
     "Marcado, o PC fica exatamente como o perfil. Desmarcado, o que já está ligado fora dele continua ligado.",
   "profiles.apply.blocked":
-    "Precisam de administrador e ficam de fora: {count}. Eleve o app e aplique de novo.",
+    "Precisam de administrador e ficam de fora: {count}. Abra o app como administrador e aplique de novo.",
   "profiles.apply.unknown": "Ignorados por não existirem nesta versão: {count}.",
   "profiles.apply.unavailable": "Ignorados por não funcionarem neste PC: {count}.",
   "profiles.apply.already": "Já estão como o perfil pede: {count}.",
@@ -4099,7 +4100,7 @@ export const ptBR = {
   "admin.gate.body":
     "O G2 Boost aplica ajustes, limpezas e reparos em áreas protegidas do Windows. Na janela do Windows que vai abrir, clique em Sim.",
   "admin.gate.declined":
-    "Tudo bem. O app abre em modo limitado: o que precisar de permissão mostra o botão Elevar na hora.",
+    "Tudo bem. O app abre em modo limitado: o que precisar de permissão mostra o botão “Abrir como administrador” na hora.",
   "admin.gate.point.confirm": "Nada muda no seu PC sem você confirmar dentro do app.",
   "admin.gate.point.undo": "Cada ajuste guarda o valor original e pode ser desfeito.",
   "admin.gate.point.publisher":
@@ -4275,7 +4276,7 @@ export const ptBR = {
   "clean.bucket.system.hint":
     "Temporários e caches do Windows e a Limpeza de Disco do próprio Windows. Precisa do app como administrador.",
   "clean.bucket.system.included": "Entra no botão Limpar",
-  "clean.bucket.system.elevate": "Elevar mede e inclui no Limpar",
+  "clean.bucket.system.elevate": "Como administrador, o app mede e inclui no Limpar",
   "clean.bucket.system.more": "Mais opções",
   "clean.bucket.system.unmeasured": "medir como admin",
   "clean.bucket.empty": "Nada aqui",
@@ -4926,4 +4927,6 @@ export const ptBR = {
   "boost.startup.story.idle.one": "1 programa abre com o Windows",
   "net.usage.conns.one": "1 conexão",
   "cleanup.history.story.one": "{size} liberados em 1 limpeza",
+  "ai.empty.no_key":
+    "Para conversar, conecte uma IA: Claude, ChatGPT, Gemini ou NVIDIA (grátis). O passo a passo está na próxima tela.",
 } as const;

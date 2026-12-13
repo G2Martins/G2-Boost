@@ -158,3 +158,14 @@ test("network usage names the program taking the line", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(/Microsoft Edge usa 90% do tráfego/)).toBeVisible();
 });
+
+test("Luli without a key: the way to connect is in the middle of the chat", async ({ page }) => {
+  await fakeTauri(page, {
+    route: "ai",
+    answers: { ai_key_status: { anthropic: false, openai: false, gemini: false, nvidia: false } },
+  });
+  await page.goto("/");
+  await expect(page.getByText(t["ai.empty.no_key"])).toBeVisible();
+  await page.getByRole("button", { name: t["luli.card.connect"] }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t["conn.title"] })).toBeVisible();
+});

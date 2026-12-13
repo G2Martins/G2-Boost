@@ -6,7 +6,7 @@ export const en = {
   "app.elevated": "Administrator",
   "app.standard": "Standard user",
   "app.standard.hint":
-    "System tweaks need elevation: use the Elevate button on the tweak's screen.",
+    "Some tweaks need administrator: their screen shows the button that reopens the app that way.",
   "app.version": "v{version}",
 
   "nav.dashboard": "Dashboard",
@@ -1012,7 +1012,7 @@ export const en = {
   "cleanup.trigger.test": "test",
   "cleanup.needs_admin": "needs admin",
   "cleanup.elevate_hint":
-    "System categories (Windows Temp, WER, Windows Update, DISM, logs, dumps) need administrator. Elevate the app to include them.",
+    "System categories (Windows Temp, WER, Windows Update, DISM, logs, dumps) need administrator. Open the app as administrator to include them.",
   "cleanup.error.bad_token": "The confirmation expired. Run the preview again.",
   "cleanup.cat.temp_windows": "Windows temporary files",
   "cleanup.cat.temp_windows.hint": "C:\\Windows\\Temp. Files in use are skipped.",
@@ -1488,13 +1488,13 @@ export const en = {
   "boost.svc.other": "other",
   "boost.svc.running": "running",
   "boost.svc.stopped": "stopped",
-  "boost.elevate": "Elevate (administrator)",
+  "boost.elevate": "Open as administrator",
   "boost.elevate.hint":
-    "Services, power plan, HAGS, network and RAM cleanup touch HKLM: they need administrator. The app reopens elevated on this tab.",
+    "Services, power plan, HAGS, network and RAM cleanup change all of Windows: they need administrator. The app reopens on this same tab.",
   "boost.elevated": "Running as administrator",
   "boost.preset.applying": "Applying preset: {done}/{total}…",
   "boost.preset.skipped_admin":
-    "{count} tweak(s) need administrator and were skipped. Elevate the app and apply again.",
+    "{count} tweak(s) need administrator and were skipped. Open the app as administrator and apply again.",
   "boost.error.needs_admin": "Needs administrator.",
   "boost.error.cancelled": "Elevation cancelled.",
   "boost.error.generic": "Failed: {error}",
@@ -1606,7 +1606,7 @@ export const en = {
   "procs.pause": "Pause updates",
   "procs.resume": "Resume updates",
   "procs.note":
-    "Processes of another user or elevated ones only show up/end with the app running as administrator.",
+    "Processes of another user or opened as administrator only show up and end with the app as administrator.",
   "procs.col.name": "Process",
   "procs.col.ram": "Memory",
   "procs.kind.system": "Windows",
@@ -1767,9 +1767,9 @@ export const en = {
   "settings.autostart.hint":
     "Creates a logon scheduled task (10 s delay) that opens G2 Boost in the tray. Nothing in HKCU\\Run.",
   "settings.autostart.highest":
-    "The app is elevated: the task runs with administrator privileges, so system routines and RAM cleanup work at startup.",
+    "The app runs as administrator and so will the task: system routines and RAM cleanup work at startup.",
   "settings.autostart.lua":
-    "No administrator right now: the task runs as a normal user and skips routines that need admin. Elevate and switch it on again for the full version.",
+    "No administrator right now: the task runs as a normal user and skips routines that need admin. Open as administrator and switch it on again for the full version.",
   "settings.autostart.unsafe_folder":
     "Other programs can change G2 Boost's folder, so the task runs as a normal user and skips routines that need admin. For the full version, reinstall G2 Boost in Program Files.",
   "settings.tray": "Close to tray",
@@ -1871,7 +1871,7 @@ export const en = {
   "maintenance.nav": "Maintenance",
   "maintenance.title": "Maintenance",
   "maintenance.subtitle": "Check and repair Windows with the system's own tools",
-  "maintenance.admin.body": "Checking and repairing Windows only works with the app elevated.",
+  "maintenance.admin.body": "Checking and repairing Windows needs administrator.",
   "maintenance.order.title": "Recommended order",
   "maintenance.order.hint":
     "The file check copies good parts from the Windows image. If the image is damaged, repair it first.",
@@ -2440,7 +2440,7 @@ export const en = {
   "updates.apps.machine.hint":
     "Installed for all users: the installer will likely ask for administrator permission.",
   "updates.apps.uac":
-    "G2 Boost is not running as administrator: apps installed for all users will open the Windows permission prompt, one per app. Accept each one or elevate the app first.",
+    "G2 Boost is not running as administrator: apps installed for all users will open the Windows permission prompt, one per app. Accept each one or open the app as administrator first.",
   "updates.apps.stop": "Stop after this one",
   "updates.apps.stopping": "Stops after the current app",
   "updates.apps.progress": "Updating {i} of {n}: {name}",
@@ -2485,7 +2485,8 @@ export const en = {
   "updates.wu.count": "{n} pending",
   "updates.wu.install": "Install {n} selected",
   "updates.wu.admin.title": "Installing Windows updates needs administrator",
-  "updates.wu.admin.body": "Checking and the history work as is. To install, elevate the app.",
+  "updates.wu.admin.body":
+    "Checking and the history work as is. To install, open the app as administrator.",
   "updates.wu.driver": "Driver",
   "updates.wu.mandatory": "Mandatory",
   "updates.wu.downloaded": "Downloaded",
@@ -3802,7 +3803,7 @@ export const en = {
   "profiles.apply.off_others.hint":
     "Checked, the PC ends up exactly like the profile. Unchecked, anything already on outside it stays on.",
   "profiles.apply.blocked":
-    "Need administrator and are left out: {count}. Elevate the app and apply again.",
+    "Need administrator and are left out: {count}. Open the app as administrator and apply again.",
   "profiles.apply.unknown": "Skipped because this version does not have them: {count}.",
   "profiles.apply.unavailable": "Skipped because they do not work on this PC: {count}.",
   "profiles.apply.already": "Already as the profile asks: {count}.",
@@ -4076,7 +4077,7 @@ export const en = {
   "admin.gate.body":
     "G2 Boost applies tweaks, cleanups and repairs in protected areas of Windows. In the Windows prompt that opens next, click Yes.",
   "admin.gate.declined":
-    "No problem. The app opens in limited mode: whatever needs permission shows the Elevate button when you get there.",
+    "No problem. The app opens in limited mode: whatever needs permission shows the “Open as administrator” button when you get there.",
   "admin.gate.point.confirm": "Nothing changes on your PC until you confirm it inside the app.",
   "admin.gate.point.undo": "Every tweak keeps the original value and can be undone.",
   "admin.gate.point.publisher":
@@ -4255,7 +4256,7 @@ export const en = {
   "clean.bucket.system.hint":
     "Windows temp files and caches and Windows' own Disk Cleanup. Needs the app as administrator.",
   "clean.bucket.system.included": "Part of the Clean button",
-  "clean.bucket.system.elevate": "Elevate to measure and include it",
+  "clean.bucket.system.elevate": "As administrator the app measures it and includes it",
   "clean.bucket.system.more": "More options",
   "clean.bucket.system.unmeasured": "measure as admin",
   "clean.bucket.empty": "Nothing here",
@@ -4902,4 +4903,6 @@ export const en = {
   "boost.startup.story.idle.one": "1 program opens with Windows",
   "net.usage.conns.one": "1 connection",
   "cleanup.history.story.one": "{size} freed in 1 cleanup",
+  "ai.empty.no_key":
+    "To chat, connect an AI: Claude, ChatGPT, Gemini or NVIDIA (free). The next screen shows how, step by step.",
 } as const satisfies Record<keyof typeof ptBR, string>;
