@@ -154,9 +154,23 @@ pub(crate) fn reset_page(windows11: bool) -> &'static str {
     if windows11 { "ms-settings:network-advancedsettings" } else { "ms-settings:network-status" }
 }
 
-/// Open Windows' own Network reset page (fixed URI, protocol activation; nothing is spawned).
+/// Open Windows' own Network reset page.
 pub fn open_network_reset() -> Result<(), NetRepairError> {
-    let uri = wide(reset_page(system::os_version().starts_with("Windows 11")));
+    open_settings(reset_page(system::os_version().starts_with("Windows 11")))
+}
+
+/// The Settings page where a person changes by hand what a tweak changes, for when Windows refuses
+/// the change to any program.
+pub fn settings_page(tweak: &str) -> &'static str {
+    match tweak {
+        "widgets_off" | "widgets_policy_off" | "taskbar_left" | "teams_chat_off" | "copilot_off" => "ms-settings:taskbar",
+        _ => "ms-settings:",
+    }
+}
+
+/// Open a page of Windows' Settings (fixed URIs only, protocol activation; nothing is spawned).
+pub fn open_settings(page: &'static str) -> Result<(), NetRepairError> {
+    let uri = wide(page);
     let verb = wide("open");
     // SAFETY: zeroed struct with cbSize set; the strings outlive the call.
     unsafe {

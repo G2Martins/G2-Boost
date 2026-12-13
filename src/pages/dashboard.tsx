@@ -1,6 +1,5 @@
 import {
   Activity,
-  BrushCleaning,
   Check,
   Cpu,
   Gauge as GaugeIcon,
@@ -8,18 +7,24 @@ import {
   MemoryStick,
   Monitor,
   Network,
-  RotateCcw,
   Search,
   ShieldCheck,
   Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AdvisorCard } from "@/components/advisor-card";
+import {
+  DrivesTile,
+  FreedTile,
+  HeavyTile,
+  NetTile,
+  PlayTile,
+  SafetyTile,
+} from "@/components/dashboard/insights";
 import { AdminBadge, useErrorText } from "@/components/elevate-button";
 import { openFinder } from "@/components/shell/finder";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
 import { Gauge } from "@/components/ui/gauge";
-import { KpiCard } from "@/components/ui/kpi-card";
 import { LiveLine } from "@/components/ui/live-line";
 import {
   Badge,
@@ -229,13 +234,6 @@ function Overview({ elevated }: { elevated: boolean }) {
 
   const ramPct =
     last && last.ram_total > 0 ? Math.round((last.ram_used / last.ram_total) * 100) : null;
-  const protection =
-    restore?.enabled === true
-      ? t("dash.restore.on")
-      : restore?.enabled === false
-        ? t("dash.restore.off")
-        : t("dash.restore.unknown");
-
   return (
     <>
       {!inTauri ? <p className="text-xs text-muted-foreground">{t("common.soon")}</p> : null}
@@ -340,80 +338,24 @@ function Overview({ elevated }: { elevated: boolean }) {
           </ul>
         </Card>
       </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <KpiCard
-          icon={RotateCcw}
-          label={t("dash.kpi.restore")}
-          value="—"
-          count={inTauri ? (restore?.count ?? null) : undefined}
-          caption={
-            <>
-              {protection}
-              {restore?.last ? ` · ${t("dash.kpi.restore.last", { when: restore.last })}` : ""}
-            </>
-          }
-          action={
-            elevated
-              ? {
-                  label: t("dash.kpi.restore.action"),
-                  onClick: createRestore,
-                  disabled: busyRestore || restore?.enabled === false,
-                }
-              : {
-                  label: t("boost.elevate"),
-                  onClick: () => backend.relaunchElevated("dashboard").catch(() => undefined),
-                }
-          }
-          className="animate-rise"
-          style={rise(1)}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+        <DrivesTile index={1} />
+        <HeavyTile
+          index={2}
+          ramPct={inTauri ? ramPct : null}
+          onPurge={elevated ? () => void purge() : undefined}
+          busy={busyRam}
         />
-        <KpiCard
-          icon={BrushCleaning}
-          label={t("dash.kpi.cleanup")}
-          value="—"
-          count={inTauri ? cleanupBytes : undefined}
-          format={(n) => formatBytes(n, locale)}
-          caption={t("dash.kpi.cleanup.caption", { count: DEFAULT_CLEANUP.length })}
-          action={{ label: t("dash.kpi.cleanup.action"), onClick: () => navigate("cleanup") }}
-          className="animate-rise"
-          style={rise(2)}
+        <NetTile index={3} />
+        <FreedTile index={4} now={cleanupBytes} />
+        <PlayTile index={5} />
+        <SafetyTile
+          index={6}
+          restore={restore}
+          elevated={elevated}
+          busy={busyRestore}
+          onCreate={() => void createRestore()}
         />
-        <KpiCard
-          icon={MemoryStick}
-          label={t("dash.kpi.ram")}
-          value="—"
-          count={inTauri ? ramPct : undefined}
-          format={(n) => `${Math.round(n)}%`}
-          tone={ramPct !== null && ramPct > 85 ? "danger" : "neutral"}
-          caption={
-            last
-              ? t("dash.kpi.ram.caption", {
-                  used: formatBytes(last.ram_used, locale),
-                  total: formatBytes(last.ram_total, locale, 0),
-                })
-              : t("dash.monitor.waiting")
-          }
-          action={
-            elevated
-              ? { label: t("dash.kpi.ram.action"), onClick: purge, disabled: busyRam }
-              : {
-                  label: t("boost.elevate"),
-                  onClick: () => backend.relaunchElevated("dashboard").catch(() => undefined),
-                }
-          }
-          className="animate-rise"
-          style={rise(3)}
-        >
-          <div className="h-1.5 w-full overflow-hidden rounded bg-border/60">
-            <div
-              className={cn(
-                "h-full rounded bg-chart-1 transition-[width] duration-700 ease-out-expo",
-                ramPct !== null && ramPct > 85 && "bg-destructive",
-              )}
-              style={{ width: `${ramPct ?? 0}%` }}
-            />
-          </div>
-        </KpiCard>
       </div>
 
       <Modal

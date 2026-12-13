@@ -1412,3 +1412,17 @@
     scale: 0.8;
   }
 }
+
+/* Painel: a capa do jogo vira a luz do card. */
+.play-art {
+  position: absolute;
+  inset: -30%;
+  z-index: -1;
+  width: 160%;
+  height: 160%;
+  max-width: none;
+  object-fit: cover;
+  opacity: 0.28;
+  filter: blur(38px) saturate(1.3);
+  pointer-events: none;
+}

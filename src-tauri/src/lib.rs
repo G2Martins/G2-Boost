@@ -184,6 +184,12 @@ async fn boost_state() -> Vec<TweakState> {
     tauri::async_runtime::spawn_blocking(boost::detect_all).await.unwrap_or_default()
 }
 
+/// Windows' own page for a setting it does not let programs change.
+#[tauri::command]
+fn boost_open_settings(id: String) -> Result<(), String> {
+    g2boost_core::netrepair::open_settings(g2boost_core::netrepair::settings_page(&id)).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn boost_apply(id: String, on: bool) -> Result<TweakState, String> {
     blocking(move || boost::apply(&id, on)).await
@@ -2606,6 +2612,7 @@ pub fn run() {
             list_drives,
             boost_state,
             boost_apply,
+            boost_open_settings,
             boost_visual_fx,
             boost_visual_fx_revert,
             ram_purge,

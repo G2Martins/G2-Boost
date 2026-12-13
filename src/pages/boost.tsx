@@ -1,4 +1,12 @@
-import { Lock, RefreshCw, Rocket, Search, ShieldCheck } from "lucide-react";
+import {
+  ExternalLink,
+  Lock,
+  PackageMinus,
+  RefreshCw,
+  Rocket,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserTab } from "@/components/boost/browser-tab";
 import { DnsTab } from "@/components/boost/dns-tab";
@@ -63,6 +71,8 @@ import {
 } from "@/lib/backend";
 import { takeStartTab } from "@/lib/boot";
 import { useI18n } from "@/lib/i18n";
+import { goTo } from "@/lib/jobs";
+import { spotlight } from "@/lib/spotlight";
 import { cn, formatBytes } from "@/lib/utils";
 
 /** Case- and accent-insensitive search text. */
@@ -601,6 +611,31 @@ function TweakCard({
       </div>
 
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {error === t("boost.error.blocked") ? (
+        <div className="flex flex-wrap gap-1.5">
+          {tw.id === "widgets_policy_off" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                goTo("debloat");
+                spotlight(t("debloat.apps.title"));
+              }}
+            >
+              <PackageMinus className="size-3.5" />
+              {t("boost.blocked.remove_widgets")}
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void backend.boostOpenSettings(tw.id).catch(() => undefined)}
+          >
+            <ExternalLink className="size-3.5" />
+            {t("boost.blocked.settings")}
+          </Button>
+        </div>
+      ) : null}
 
       <div className="mt-auto flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
         {loading ? (

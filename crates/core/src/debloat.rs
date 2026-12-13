@@ -62,6 +62,9 @@ pub const ALLOWED: &[Allowed] = &[
     ms("Microsoft.PowerAutomateDesktop", "automation"),
     ms("Microsoft.MicrosoftOfficeHub", "promo"),
     ms("Microsoft.OneConnect", "promo"), // Mobile Plans
+    // "Windows Web Experience Pack": the Widgets panel itself. The way Windows leaves open when its
+    // own protection (UCPD) refuses the Widgets policy; back from the Store any time.
+    other("MicrosoftWindows.Client.WebExperience", "cw5n1h2txyewy", "widgets"),
     other("Microsoft.SkypeApp", "kzf8qxf38zg5c", "chat"),
     other("Clipchamp.Clipchamp", "yxz26nhyzhsrt", "video"),
     Allowed { name: "king.com.", publisher: "kgqvnymyfvs32", prefix: true, kind: "game" }, // Candy Crush & co.

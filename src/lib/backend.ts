@@ -1018,6 +1018,7 @@ export const backend = {
     callOrThrow<RecycleOutcome>("disk_recycle", { selection }),
 
   boostState: () => call<TweakState[]>("boost_state"),
+  boostOpenSettings: (id: string) => callOrThrow<null>("boost_open_settings", { id }),
   boostApply: (id: string, on: boolean) => callOrThrow<TweakState>("boost_apply", { id, on }),
   boostVisualFx: (level: FxLevel) => callOrThrow<TweakState>("boost_visual_fx", { level }),
   boostVisualFxRevert: () => callOrThrow<TweakState>("boost_visual_fx_revert"),

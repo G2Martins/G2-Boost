@@ -313,7 +313,9 @@ fn store_apps(user_protected: &[String]) -> Vec<App> {
         let name = p.DisplayName().map(|n| n.to_string()).ok().filter(|n| !n.is_empty() && !n.starts_with("ms-resource:")).unwrap_or_else(|| family.clone());
         let version = id.Version().map(|v| format!("{}.{}.{}.{}", v.Major, v.Minor, v.Build, v.Revision)).unwrap_or_default();
         let fl = family.to_ascii_lowercase();
-        let protected = if STORE_PROTECTED.iter().any(|s| fl.starts_with(s)) {
+        // The Widgets panel is the one app among Windows' own packages a person may remove.
+        let widgets = fl == "microsoftwindows.client.webexperience_cw5n1h2txyewy";
+        let protected = if !widgets && STORE_PROTECTED.iter().any(|s| fl.starts_with(s)) {
             Some("runtime")
         } else if user_protected.iter().any(|u| u.eq_ignore_ascii_case(&name)) {
             Some("user")
