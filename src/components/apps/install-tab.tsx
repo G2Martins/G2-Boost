@@ -681,6 +681,15 @@ function Section({
  * The tile's picture: the installed app's own icon, or a monogram plate tinted by its category
  * (no network, no emoji) with the category's icon on a small chip. A dot marks installed apps.
  */
+// Bundled logos (tools/catalog_icons.py), one file per winget id. `?no-inline` keeps them as files:
+// 143 small images as base64 would bloat the JS.
+const LOGOS = import.meta.glob<string>("/src/assets/apps/*.webp", {
+  eager: true,
+  query: "?no-inline",
+  import: "default",
+});
+const logoFor = (id: string): string | null => LOGOS[`/src/assets/apps/${id}.webp`] ?? null;
+
 function Glyph({
   entry,
   state,
@@ -702,6 +711,7 @@ function Glyph({
       alive = false;
     };
   }, [appId]);
+  const shown = src ?? logoFor(entry.id);
   const big = size === "md";
   const tint = { "--tint": `var(${look.tint})` } as CSSProperties;
   return (
@@ -710,7 +720,7 @@ function Glyph({
       style={tint}
       className={cn("relative grid shrink-0 place-items-center", big ? "size-10" : "size-7")}
     >
-      {src ? (
+      {shown ? (
         <span
           className={cn(
             "grid size-full place-items-center bg-foreground/5 ring-1 ring-foreground/10 ring-inset",
@@ -718,8 +728,9 @@ function Glyph({
           )}
         >
           <img
-            src={src}
+            src={shown}
             alt=""
+            loading="lazy"
             draggable={false}
             className={cn("object-contain", big ? "size-7" : "size-5")}
           />
@@ -744,7 +755,7 @@ function Glyph({
           </span>
         </span>
       )}
-      {big && !src ? (
+      {big && !shown ? (
         <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-background ring-1 ring-border-strong">
           <Icon className="size-2.5" strokeWidth={2.25} style={{ color: "hsl(var(--tint))" }} />
         </span>
