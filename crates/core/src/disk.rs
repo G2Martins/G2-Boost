@@ -899,7 +899,7 @@ fn redact_view(v: &mut NodeView, parent_is_users: bool, user: &str) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::io::Write;
 
@@ -1123,7 +1123,7 @@ mod tests {
         }
     }
 
-    fn held(dir: &Path) -> std::process::Child {
+    pub(crate) fn held(dir: &Path) -> std::process::Child {
         let child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--ignored", "--exact", "disk::tests::hold_a_folder"])
             .env("G2BOOST_TEST_HOLD", "1")

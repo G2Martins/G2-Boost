@@ -2420,6 +2420,68 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// Elevated, real Recycle Bin: what the Limpar tudo button runs (`remove_many`), on folders made
+    /// in the real Program Files and ProgramData, the middle one held by another program. Nobody
+    /// answers a window: the others go, the held one stays whole, undo brings the rest back
+    /// (run the test binary as administrator: `--ignored --exact apps::tests::held_folder_elevated_live`).
+    #[test]
+    #[ignore]
+    fn held_folder_elevated_live() {
+        // SAFETY: history/undo go to the test data dir.
+        unsafe { std::env::set_var("G2BOOST_DATA_DIR", crate::registry::tests::test_data_dir()) };
+        let ctx = Ctx::live();
+        // Not "G2 Boost …": what belongs to an installed app is refused, this one included.
+        let tag = format!("Zzheldtest {}", std::process::id());
+        let (pf, pd) = (&ctx.program_files[0], PathBuf::from(std::env::var("ProgramData").unwrap()));
+        let all = [pf.join(format!("{tag} A")), pf.join(format!("{tag} B")), pd.join(format!("{tag} C"))];
+        let item = |i: usize, p: &Path| Leftover {
+            id: i as u32,
+            kind: LeftoverKind::Folder,
+            path: p.to_string_lossy().into_owned(),
+            bytes: 4096,
+            confidence: Confidence::High,
+            reason: Reason::NameMatch,
+            needs_admin: true,
+            precious: false,
+            idle_days: None,
+            icon: None,
+            install_dir: true,
+            target: Target::Fs(p.to_path_buf()),
+        };
+        let items: Vec<Leftover> = all.iter().enumerate().map(|(i, p)| item(i, p)).collect();
+        let owners = Owners::new(&list(&[]), &ctx.windows);
+        assert!(!items.iter().any(|l| owners.uses(l)), "an installed app owns the test folders");
+        if !crate::system::is_elevated() {
+            eprintln!("needs administrator: skipped");
+            return;
+        }
+        for p in &all {
+            fs::create_dir_all(p.join("bin")).unwrap();
+            fs::write(p.join(r"bin\x.bin"), [7u8; 4096]).unwrap();
+        }
+        let mut other = crate::disk::tests::held(&all[1].join("bin"));
+        let t0 = std::time::Instant::now();
+        let out = remove_many(&items, SWEEP_ID);
+        let took = t0.elapsed();
+        let left: Vec<bool> = all.iter().map(|p| p.join(r"bin\x.bin").exists()).collect();
+        let _ = other.kill();
+        let _ = other.wait();
+        let back = undo();
+        let restored: Vec<bool> = all.iter().map(|p| p.join(r"bin\x.bin").exists()).collect();
+        // Now free, it goes too.
+        let again = remove_many(&items[1..2], SWEEP_ID);
+        for p in &all {
+            let _ = fs::remove_dir_all(p);
+        }
+        eprintln!("{out:?} in {took:?}; left={left:?}; undo={back:?} restored={restored:?}; again={again:?}");
+        assert_eq!((out.recycled, out.failed), (2, 1));
+        assert_eq!(left, [false, true, false]);
+        assert!(out.in_use.len() == 1 && out.in_use[0].path.ends_with(" B") && !out.in_use[0].by.is_empty());
+        assert_eq!(back.map(|u| (u.files, u.failed)).unwrap(), (2, 0));
+        assert_eq!(restored, [true, true, true]);
+        assert_eq!((again.recycled, again.failed, again.in_use.len()), (1, 0, 0));
+    }
+
     #[test]
     fn recycle_info_v1_and_v2_parse() {
         let path = r"C:\Users\me\AppData\Roaming\Acme";
