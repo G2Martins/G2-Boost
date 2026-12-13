@@ -5105,4 +5105,5 @@ export const ptBR = {
   "mypc.winsat.weak": "Ponto mais fraco: {part}",
   "mypc.sheet": "Ficha técnica",
   "mypc.memory.speed_row": "Velocidade da memória",
+  "insight.monitor.go": "Todos os sensores",
 } as const;

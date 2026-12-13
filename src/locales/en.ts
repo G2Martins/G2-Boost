@@ -5081,4 +5081,5 @@ export const en = {
   "mypc.winsat.weak": "Weakest point: {part}",
   "mypc.sheet": "Full specs",
   "mypc.memory.speed_row": "Memory speed",
+  "insight.monitor.go": "All sensors",
 } as const satisfies Record<keyof typeof ptBR, string>;

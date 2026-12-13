@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado (rodada 13, 2026-12-13): sobras de verdade, tema claro e busca de qualquer função
+## 0.12.0 (2026-12-13): sobras de verdade, tema claro e busca de qualquer função
 
 ### Corrigido
 - **Sobras de apps removidos listava apps em uso.** Toda atualização pela Microsoft Store fazia a versão antiga parecer removida, e a pasta de dados do app, em uso, aparecia como sobra de confiança alta. O aviso "foi desinstalado" também era falso nesses casos. Agora nada que um app instalado usa entra na lista, e a remoção confere de novo. **Se você usou "Remover" nessa aba em versões anteriores, veja a Lixeira e o botão Desfazer.**

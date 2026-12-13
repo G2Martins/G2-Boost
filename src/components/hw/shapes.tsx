@@ -40,7 +40,7 @@ export function Spark({
   hi?: number;
   /** Smallest span of an auto scale, so a steady reading draws a steady line. */
   fit?: number;
-  tone?: HeatTone;
+  tone?: HeatTone | "neutral";
   className?: string;
 }) {
   const min = Math.min(...values);
@@ -119,7 +119,7 @@ export function Scale({
   max?: number;
   lo?: number;
   hi: number;
-  tone?: HeatTone;
+  tone?: HeatTone | "neutral";
   /** Where the scale starts to mean trouble: that stretch is tinted. */
   hot?: number;
   className?: string;
@@ -162,7 +162,7 @@ export function Reading({
   lo?: number;
   hi: number;
   fit?: number;
-  tone?: HeatTone;
+  tone?: HeatTone | "neutral";
   hot?: number;
   /** Small text after the value ("de 12 GB"). */
   note?: ReactNode;
@@ -363,7 +363,7 @@ export function Tank({
   rest: { name: string; value: number };
   total: number;
   format: (v: number) => string;
-  tone?: HeatTone;
+  tone?: HeatTone | "neutral";
 }) {
   let end = 0;
   const ends = parts.map((p) => {

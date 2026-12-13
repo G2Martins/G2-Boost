@@ -22,6 +22,7 @@ import {
   SafetyTile,
 } from "@/components/dashboard/insights";
 import { AdminBadge, useErrorText } from "@/components/elevate-button";
+import { Spark } from "@/components/hw/shapes";
 import { openFinder } from "@/components/shell/finder";
 import { PageBody, PageHeader, rise } from "@/components/shell/page-header";
 import { Gauge } from "@/components/ui/gauge";
@@ -505,8 +506,8 @@ function MonitorCard({
 }) {
   const { t, locale } = useI18n();
   const last = samples.at(-1) ?? null;
-  const pct = (s: MonitorSample): number => {
-    switch (metric) {
+  const read = (s: MonitorSample, m: Metric): number => {
+    switch (m) {
       case "cpu":
         return s.cpu_pct;
       case "gpu":
@@ -520,36 +521,16 @@ function MonitorCard({
     }
   };
   const isRate = metric === "net";
-  const values = samples.map(pct);
-  const current = last ? pct(last) : 0;
-  const valueText = last
-    ? isRate
-      ? `${current.toFixed(1)} MB/s`
-      : `${Math.round(current)}%`
-    : "—";
+  const text = (v: number, m: Metric) =>
+    m === "net" ? `${v.toFixed(1)} MB/s` : `${Math.round(v)}%`;
   const mhz = last?.cpu_mhz ?? 0;
   return (
     <Card className="animate-rise" style={rise(4)}>
       <CardTitle
         right={
-          <div className="flex flex-wrap gap-1.5">
-            {METRICS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMetric(m.id)}
-                className={cn(
-                  "press flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors duration-200 ease-out-expo",
-                  metric === m.id
-                    ? "border-border-strong bg-foreground/8 text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <m.icon className="size-3.5" />
-                {t(`dash.monitor.${m.id}` as const)}
-              </button>
-            ))}
-          </div>
+          <Button variant="ghost" size="sm" onClick={() => navigate("hwmonitor")}>
+            {t("insight.monitor.go")}
+          </Button>
         }
       >
         <Activity className="size-4" />
@@ -560,25 +541,63 @@ function MonitorCard({
           </span>
         ) : null}
       </CardTitle>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]">
-        <Gauge
-          value={isRate ? Math.min(current, 125) : current}
-          max={isRate ? 125 : 100}
+      {/* Every part at a glance, alive; the one picked opens below. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {METRICS.map((m) => {
+          const values = samples.map((s) => read(s, m.id));
+          const now = values.at(-1);
+          const hot = m.id !== "net" && (now ?? 0) >= 90;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={metric === m.id}
+              onClick={() => setMetric(m.id)}
+              className={cn(
+                "press relative overflow-hidden rounded-md border px-3 pt-2.5 text-left transition-colors duration-200 ease-out-expo",
+                metric === m.id
+                  ? "border-primary/60 bg-primary/6"
+                  : "border-border bg-background/50 hover:border-border-strong",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <m.icon className={cn("size-3.5", metric === m.id && "text-primary")} />
+                {t(`dash.monitor.${m.id}` as const)}
+              </span>
+              <span
+                className={cn(
+                  "num mt-1 block font-display text-xl leading-none font-semibold",
+                  hot && "text-destructive",
+                )}
+              >
+                {now === undefined ? "—" : text(now, m.id)}
+              </span>
+              <span className="-mx-3 mt-2 block h-9">
+                {values.length > 1 && last ? (
+                  <Spark
+                    values={values}
+                    seq={last.seq}
+                    lo={0}
+                    hi={m.id === "net" ? undefined : 100}
+                    fit={m.id === "net" ? 1 : 0}
+                    tone={hot ? "danger" : metric === m.id ? "accent" : "neutral"}
+                    className="h-full"
+                  />
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 min-w-0">
+        <LiveLine
+          series={[{ values: samples.map((s) => read(s, metric)), color: "hsl(var(--chart-1))" }]}
+          window={WINDOW}
+          seq={last?.seq}
+          max={isRate ? undefined : 100}
+          format={isRate ? (v) => `${v.toFixed(0)}` : undefined}
           label={t(`dash.monitor.${metric}` as const)}
-          valueText={valueText}
-          format={last ? (n) => (isRate ? `${n.toFixed(1)} MB/s` : `${Math.round(n)}%`) : undefined}
-          tone="download"
         />
-        <div className="min-w-0">
-          <LiveLine
-            series={[{ values, color: "hsl(var(--chart-1))" }]}
-            window={WINDOW}
-            seq={last?.seq}
-            max={isRate ? undefined : 100}
-            format={isRate ? (v) => `${v.toFixed(0)}` : undefined}
-            label={t(`dash.monitor.${metric}` as const)}
-          />
-        </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs md:grid-cols-4">
         <Chip

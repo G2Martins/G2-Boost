@@ -19,7 +19,7 @@ const PART: Record<string, Part> = {
 };
 
 export const findingsOf = (r: AdvisorReport | null, part: Part): Finding[] =>
-  (r?.findings ?? []).filter((f) => PART[f.id] === part);
+  (r?.findings ?? []).filter((f) => PART[f.id] === part && !f.user_answer);
 
 /** What holds a PC back the most, first. */
 const LIMITS = [
@@ -34,7 +34,7 @@ export type Limit = (typeof LIMITS)[number] | "cpu" | "gpu" | "none";
 
 /** The part the sentence at the top is about. */
 export function limitOf(r: AdvisorReport | null): Limit {
-  const ids = new Set(r?.findings.map((f) => f.id));
+  const ids = new Set(r?.findings.filter((f) => !f.user_answer).map((f) => f.id));
   return LIMITS.find((id) => ids.has(id)) ?? r?.gaming.likely_bottleneck ?? "none";
 }
 

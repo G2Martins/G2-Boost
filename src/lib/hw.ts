@@ -1,7 +1,9 @@
 // Pure helpers of the hardware monitor page (tests/hw.test.ts): number formatting by unit, the
 // live store (last reading, min/max, one minute of history), the one-sentence verdict, the CSV
 // rows, remembered open and closed nodes.
+
 import type { HwCsvRow, HwDevice, HwSensor, HwSnapshot } from "@/lib/backend";
+import { pref, setPref } from "@/lib/prefs";
 import { formatBytes } from "@/lib/utils";
 
 export type Stat = { value: number; min: number; max: number };
@@ -301,7 +303,7 @@ const TOGGLED_KEY = "g2boost.hw.toggled";
 /** Remembered between visits; a convenience only, so every storage failure is swallowed. */
 export function loadToggled(): Set<string> {
   try {
-    const raw = JSON.parse(localStorage.getItem(TOGGLED_KEY) ?? "[]") as unknown;
+    const raw = JSON.parse(pref(TOGGLED_KEY) ?? "[]") as unknown;
     if (!Array.isArray(raw)) return new Set();
     return new Set(raw.filter((x): x is string => typeof x === "string").slice(0, 2000));
   } catch {
@@ -310,9 +312,5 @@ export function loadToggled(): Set<string> {
 }
 
 export function saveToggled(s: Set<string>): void {
-  try {
-    localStorage.setItem(TOGGLED_KEY, JSON.stringify([...s]));
-  } catch {
-    /* storage unavailable (private window, blocked site data): the page works without it */
-  }
+  setPref(TOGGLED_KEY, JSON.stringify([...s]));
 }
