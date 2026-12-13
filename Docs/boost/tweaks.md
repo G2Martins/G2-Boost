@@ -1,6 +1,6 @@
 # PC Boost — tweaks, efeitos visuais, serviços, RAM
 
-**Última revisão:** 2026-11-21 (caça de bugs: sem backup, desligar o recurso Recall e o `hvci_off` não faz nada, `not_ours`) · 2026-11-20 (rodada 11: revisão de especialista, `background_apps_off`, aviso do `hvci_off` com jogo de anti-cheat, `network_latency`/`mmcss` fora da pontuação) · 2026-10-25 (rodada 9: modelo novo, 34 ajustes de debloat e do Windows, busca/filtros/"Ver o que muda", presets só gerenciam os próprios membros, revert endurecido) · 2026-10-22 (tarefas WinSAT/diagnóstico/feedback, Spooler) · 2026-10-18 · Código: `crates/core/src/boost.rs`, `winfeature.rs`, `visualfx.rs`, `registry.rs`, `startup.rs`, `procs.rs` · UI: `src/pages/boost.tsx`, `src/components/boost/tweak-kit.tsx`, catálogo de apresentação em `src/data/catalogs.ts`.
+**Última revisão:** 2026-12-13 (rodada 12: `browser_gpu_on`, aba Navegador em [browser.md](browser.md), Inicialização por memória) · 2026-11-21 (caça de bugs: sem backup, desligar o recurso Recall e o `hvci_off` não faz nada, `not_ours`) · 2026-11-20 (rodada 11: revisão de especialista, `background_apps_off`, aviso do `hvci_off` com jogo de anti-cheat, `network_latency`/`mmcss` fora da pontuação) · 2026-10-25 (rodada 9: modelo novo, 34 ajustes de debloat e do Windows, busca/filtros/"Ver o que muda", presets só gerenciam os próprios membros, revert endurecido) · 2026-10-22 (tarefas WinSAT/diagnóstico/feedback, Spooler) · 2026-10-18 · Código: `crates/core/src/boost.rs`, `winfeature.rs`, `visualfx.rs`, `registry.rs`, `startup.rs`, `procs.rs` · UI: `src/pages/boost.tsx`, `src/components/boost/tweak-kit.tsx`, catálogo de apresentação em `src/data/catalogs.ts`.
 
 ## Rodada 11 (2026-11-20): revisão de especialista
 
@@ -127,6 +127,12 @@ Serviços: `WSearch` é "automático (início atrasado)"; o revert restaura o ti
 - Tarefas ausentes no build são ignoradas (comportamento do `tasksched`); se nenhuma existir, o card fica "Indisponível". **Nunca** `ScheduledDefrag` (TRIM de SSD), `UpdateOrchestrator` nem tarefas do Defender.
 - **WinSAT continua no Meu PC:** "Rodar avaliação" usa a API COM (`CInitiateWinSAT::InitiateFormalAssessment`, `winsat.rs`), não a tarefa agendada; desligar a tarefa só para a execução automática em ociosidade (as notas param de se atualizar sozinhas, o achado `winsat_stale` aponta quando rodar).
 - **Spooler recomendado só sem impressora real** (`recommend.rs`): `EnumPrintersW` (local + conexões, nível 4), ignorando virtuais (nome com PDF, XPS, OneNote, Fax). Impressora real → motivo `printer`; lista ilegível (Spooler já desligado, RPC) → `unknown`. Fora dos presets porque o preset não consulta a recomendação; entra no "Boost agora" do Painel só quando recomendado. Imprimir em PDF pela impressora virtual também precisa do Spooler (dito no aviso do card).
+
+### Adicionado em 2026-12-13 (rodada 12)
+
+| id | O que faz | Admin | Reverte |
+|---|---|---|---|
+| `browser_gpu_on` | Política `HardwareAccelerationModeEnabled = 1` em `HKLM\SOFTWARE\Policies` do Edge, Chrome e Brave: a placa de vídeo volta a desenhar as páginas. O navegador mostra "gerenciado pela organização". Fora da pontuação (preferência); recomendado quando o navegador aberto está sem a placa. | sim | backup exato |
 
 ## Inicialização e processos (`startup.rs`, `procs.rs` — aba "Inicialização")
 

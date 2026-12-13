@@ -1,5 +1,25 @@
 # Changelog
 
+## Não lançado (rodada 12, 2026-12-13): revisão geral
+
+### Novo
+- **PC Boost › Navegador:** mostra se a placa de vídeo está desenhando as páginas, quanto pesam as páginas e as extensões, e se a demora vem da rede ou não. Um clique religa a aceleração gráfica no Edge, Chrome e Brave (com backup).
+- **Busca (Ctrl+K)** e "O que você quer resolver?" no Painel: escreva o problema ("internet lenta", "pc demora para ligar") e o app abre a tela certa.
+- **Telas que começam pela resposta:** DNS, monitor de rede, uso por app, ping para jogos, histórico de limpeza, inicialização e manutenção abrem com a conclusão numa frase e o gráfico que a prova.
+- **Nomes e logos de verdade:** "Microsoft Edge" em vez de `msedge.exe`, logos dos provedores de IA, DNS, lojas de jogos, NVIDIA, AMD e Intel.
+
+### Corrigido
+- **Luli com chave do Claude:** chaves criadas para a organização inteira davam erro 400 em toda pergunta. O cartão agora explica e oferece as duas saídas; passo a passo e links atualizados para cada provedor.
+- **DNS:** trocar o DNS só mexia no IPv4 e o Windows continuava usando o roteador pelo IPv6. Agora troca e restaura os dois.
+- **DNS:** o app só recomenda trocar quando a diferença dá para sentir; a rota dos jogos mandava trocar sempre.
+
+### Segurança
+- Todo arquivo gravado passa por um ponto único que confere onde o arquivo aberto foi parar, então uma pasta trocada por atalho não desvia a gravação do app como administrador. Bibliotecas do Windows só são carregadas da System32.
+- Pedidos do Claude pelo MCP: uma janela de confirmação por vez, e um "Sim" rápido demais pergunta de novo.
+
+### Por dentro
+- O app abre com 139 KB de código em vez de 1,1 MB; cada página carrega quando é aberta.
+
 ## 0.10.2 (2026-11-21): caça de bugs: atualizador, segurança com o app como administrador e presets
 
 Uma revisão em quatro frentes (o que apaga arquivos, sistema e rotinas, telas, e o que o app aceita de fora) achou 33 problemas no código anterior. Todos corrigidos.

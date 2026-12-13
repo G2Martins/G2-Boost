@@ -1,6 +1,6 @@
 # Rede para jogos
 
-**Última revisão:** 2026-10-18
+**Última revisão:** 2026-12-13
 
 - **Ping** é o tempo de ida e volta. **Jitter** é a variação; acima de ~10 ms já se sente em jogo competitivo. **Perda** acima de 1% causa teleporte e tiros que não registram.
 - **Picos no roteador (gateway) também:** o problema é a rede local (Wi-Fi, cabo, roteador), não a internet. Picos só nos destinos externos: provedor ou rota.
@@ -10,6 +10,7 @@
 - **TCPing:** mede servidores que bloqueiam ping comum (muitos servidores de jogo).
 - **Ping para jogos:** mostra a latência até os relays da Steam por região. Escolha no jogo a região com menor ping estável, não só o menor número.
 - **DNS:** não muda ping nem FPS dentro do jogo. Serve para resolver nomes mais rápido e às vezes para fugir de DNS lento do provedor. O DNS Optimizer mede antes de sugerir.
+- **Site demora e a velocidade é boa:** quase sempre é o navegador, não a internet. Causa mais comum: aceleração gráfica desligada (o processador desenha as páginas). PC Boost › Navegador mostra isso e religa; no Edge é `edge://settings/system`, "Usar aceleração gráfica quando disponível", Reiniciar. Depois disso, extensões demais.
 - **Velocidade:** quase nenhum jogo precisa de mais de alguns Mbps. Download alto não corrige ping; o que importa é latência estável.
 - VPNs e "boosters" de rota só ajudam quando a rota do provedor até o servidor é ruim; o G2 Boost não faz isso.
 

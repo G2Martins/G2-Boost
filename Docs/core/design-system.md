@@ -1,6 +1,6 @@
 # Design system — grafite quente, um accent, motion curto
 
-**Última revisão:** 2026-11-20 (rodada 11: sino, pílula de job, check que se desenha, anel de progresso, ponto de atividade, linha do tempo) · 2026-10-25 (rodada 9: sidebar agrupada, marcas que deslizam, Meter, toast, pôster, botão tátil, tela antes do UAC) · 2026-10-22 (mark G²) · 2026-10-18 (fase 3A: "tirar a cara de IA") · **Fonte de tokens:** `src/index.css` (`:root` HSL + `@theme inline` do Tailwind 4) · **Referência de convenção:** `Valerium-Portal/apps/dashboard/src/styles/app.css` (route-enter, home-tile, pulse-panel) — mesmo mecanismo: HSL em CSS custom properties, consumo via classes Tailwind, zero hex em componente.
+**Última revisão:** 2026-12-13 (rodada 12: telas que abrem pela conclusão, gráficos de barras, busca Ctrl+K, logos) · 2026-11-20 (rodada 11: sino, pílula de job, check que se desenha, anel de progresso, ponto de atividade, linha do tempo) · 2026-10-25 (rodada 9: sidebar agrupada, marcas que deslizam, Meter, toast, pôster, botão tátil, tela antes do UAC) · 2026-10-22 (mark G²) · 2026-10-18 (fase 3A: "tirar a cara de IA") · **Fonte de tokens:** `src/index.css` (`:root` HSL + `@theme inline` do Tailwind 4) · **Referência de convenção:** `Valerium-Portal/apps/dashboard/src/styles/app.css` (route-enter, home-tile, pulse-panel) — mesmo mecanismo: HSL em CSS custom properties, consumo via classes Tailwind, zero hex em componente.
 
 Direção: app de diagnóstico, não "gaming dashboard" genérico. Neutros quentes (grafite, texto cor de papel), **um** accent ("brasa", herdado da marca), status com parcimônia. Cards são **poços** — mais escuros que a página, com um filete de luz de 1px no topo: no hover eles clareiam (vêm à tona), nunca "flutuam". Aplicar com a skill `frontend-design`.
 
@@ -87,6 +87,19 @@ Seção `r11:activity` no fim do `index.css`; peças em `components/shell/activi
 | Spinners | Em `reduce`, `.animate-spin` para (regra global): o ícone fica, o botão desabilitado continua dizendo "ocupado". |
 
 Em `reduce`: sino não balança, contador não pula, pílula entra e sai sem deslizar, anel não gira (arco fixo), check aparece pronto, ponto não pulsa (o e2e confere `animationName: none` e opacidade 1).
+
+### 4.3 Rodada 12 (2026-12-13): a conclusão primeiro
+
+Regra de tela: **a primeira linha responde, o gráfico prova, o detalhe abre se a pessoa quiser.** Nada de card que só descreve a tela.
+
+- **`Story`** (`ui/charts.tsx`): a conclusão em uma frase, com ícone no tom do resultado e no máximo uma linha de apoio.
+- **`BarList`**: barras horizontais numa escala só, valor na ponta. Um accent para a barra de que a frase fala, as outras neutras; tom de alerta só com significado. `max` quando um gráfico se divide em várias listas. CSS `.bars`.
+- **`Columns`**: colunas no tempo, da mais antiga para a mais nova; dica em cada coluna. CSS `.columns-chart`.
+- **Finder** (`shell/finder.tsx`, Ctrl+K): leva de palavras do dia a dia ("internet lenta", "pc demora para ligar") à tela certa. Os destinos e sinônimos ficam em `src/data/destinations.ts`; tela ou aba nova entra lá (o teste `tests/finder.test.ts` cobra). O card "O que você quer resolver?" do Painel usa a mesma lista.
+- **`PageBoundary`**: erro de uma página mostra a explicação e o botão de abrir de novo, sem derrubar o app.
+- **Logos:** `BrandIcon` (empresa com marca própria: provedores de IA, DNS, lojas de jogos), `MakerIcon` (NVIDIA, AMD ou Intel a partir do nome da peça), `ExeIcon` (ícone do programa) e `ExeName` (nome do programa pela descrição do `.exe`, "Microsoft Edge" e não `msedge.exe`). Glifo genérico só quando não há marca.
+- **`AdminBadge`**: "Precisa de administrador" some quando o app já está elevado. Em linha estreita, um cadeado com dica.
+- Texto técnico (chave de registro, o que roda por baixo) vai para dica ou `<details>` fechado.
 
 ## 5. Estrutura — onde a UI vive
 - `src/components/ui/primitives.tsx` — Button, Card/CardTitle, HelpHint, Tabs, Switch, StatusPill, Badge (tons), Skeleton, LoadingScope, MetricRow, Modal, EmptyState, `selectClass`; `count-up.tsx` — `useCountUp`/`CountUp`/`reducedMotion`; `gauge.tsx`, `live-line.tsx`, `kpi-card.tsx`. Reusar antes de criar.
