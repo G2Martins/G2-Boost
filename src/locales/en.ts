@@ -4544,7 +4544,7 @@ export const en = {
   "conn.skills.hint":
     "A skill is a folder with a SKILL.md file: a header with a name and a description (when to use it) and the instructions in Markdown. It is the open format AI assistants use.",
   "conn.skills.body":
-    "Teach Luli with ready-made instructions: paste the text of a SKILL.md, or pick a .md file or the skill's .zip. Every skill starts off; read it and turn on the ones you want. The ones on go into every Luli and Console conversation, below the safety rules.",
+    "Teach Luli with ready-made instructions: paste the text of a SKILL.md, or pick a .md file or the skill's .zip. The ones you add start off; read them and turn on the ones you want. The ones on go into every Luli and Console conversation, below the safety rules.",
   "conn.skills.drop": "Or drag a SKILL.md or a skill .zip onto this window.",
   "conn.skills.paste": "Paste SKILL.md",
   "conn.skills.pick": "Choose file",
@@ -4557,6 +4557,11 @@ export const en = {
   "conn.skills.partial": "Not every skill that is on fits whole: turn off the ones you do not use.",
   "conn.skills.view": "View",
   "conn.skills.remove": "Remove",
+  "conn.skills.factory": "Built in",
+  "conn.skills.factory.caveman":
+    "Saves tokens: Luli answers in short sentences, no articles and no padding, with every technical detail. Risk warnings stay complete. Say “normal mode” in a conversation and she goes back to the usual way.",
+  "conn.skills.factory.answer_first":
+    "Saves tokens: the conclusion comes first, with at most 3 recommendations. The rest comes when you ask.",
   "conn.skills.toggle": "Turn {name} on or off",
   "conn.skills.safety":
     "Only SKILL.md is read. Scripts and other files in the package are ignored and never run. A skill never changes the PC: whatever Luli suggests still goes through the preview and your confirmation.",

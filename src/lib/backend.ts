@@ -2023,6 +2023,8 @@ export type LuliSkill = {
   body: string;
   enabled: boolean;
   added: number;
+  /** Comes with the app: on from the start, can be turned off, not removed. */
+  builtin: boolean;
 };
 export type McpClient =
   | "claude_desktop"

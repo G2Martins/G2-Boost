@@ -1,5 +1,5 @@
 import { expect, open, t, test } from "./fixtures";
-import { fakeTauri } from "./tauri-bridge";
+import { calls, fakeTauri } from "./tauri-bridge";
 
 // Outside the app the backend answers null: every tab shows its honest empty state.
 
@@ -51,6 +51,36 @@ test("providers: an organization key gets two ways out, not an HTTP 400", async 
   await expect(model).toHaveValue("claude-opus-5-5");
   await model.fill("bad/model");
   await expect(claude.getByText(t["conn.prov.model_invalid"])).toBeVisible();
+});
+
+test("skills: the factory ones are on, can be turned off and not removed", async ({ page }) => {
+  const skill = (name: string, builtin: boolean, enabled: boolean) => ({ name, description: `about ${name}`, body: "text", enabled, added: 0, builtin });
+  const mine = skill("my-notes", false, false);
+  await fakeTauri(page, {
+    route: "connections",
+    tab: "skills",
+    answers: {
+      skills_list: [skill("caveman", true, true), skill("answer-first", true, true), mine],
+      skills_set: [skill("caveman", true, false), skill("answer-first", true, true), mine],
+    },
+  });
+  await page.goto("/");
+  await expect(page.getByText(t["conn.skills.factory"], { exact: true })).toHaveCount(2);
+  await expect(page.getByText(t["conn.skills.factory.caveman"])).toBeVisible();
+  await expect(page.getByRole("button", { name: t["conn.skills.remove"], exact: true })).toHaveCount(1);
+  const caveman = page.getByRole("switch", { name: "Ligar ou desligar caveman" });
+  await expect(caveman).toBeChecked();
+  await caveman.click();
+  await expect(caveman).not.toBeChecked();
+  await caveman.click(); // ours: no third-party warning on the way back
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect((await calls(page)).filter((c) => c.cmd === "skills_set").map((c) => c.args)).toEqual([
+    { name: "caveman", enabled: false },
+    { name: "caveman", enabled: true },
+  ]);
+  // One the user added still shows its text and the warning first.
+  await page.getByRole("switch", { name: "Ligar ou desligar my-notes" }).click();
+  await expect(page.getByRole("dialog")).toContainText(t["conn.skills.enable_warning"]);
 });
 
 test("skills: empty state, pasting an invalid skill shows why", async ({ page }) => {

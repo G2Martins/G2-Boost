@@ -4565,7 +4565,7 @@ export const ptBR = {
   "conn.skills.hint":
     "Skill é uma pasta com um arquivo SKILL.md: um cabeçalho com nome e descrição (quando usar) e as instruções em Markdown. É o formato aberto usado pelos assistentes de IA.",
   "conn.skills.body":
-    "Ensine a Luli com instruções prontas: cole o texto de um SKILL.md ou escolha um arquivo .md ou o .zip da skill. Cada skill entra desligada; leia e ligue as que quiser. As ligadas vão em toda conversa da Luli e do Console, abaixo das regras de segurança.",
+    "Ensine a Luli com instruções prontas: cole o texto de um SKILL.md ou escolha um arquivo .md ou o .zip da skill. As que você adiciona entram desligadas; leia e ligue as que quiser. As ligadas vão em toda conversa da Luli e do Console, abaixo das regras de segurança.",
   "conn.skills.drop": "Ou arraste um SKILL.md ou um .zip de skill para esta janela.",
   "conn.skills.paste": "Colar SKILL.md",
   "conn.skills.pick": "Escolher arquivo",
@@ -4578,6 +4578,11 @@ export const ptBR = {
   "conn.skills.partial": "Nem todas as ligadas cabem inteiras: desligue as que não usa.",
   "conn.skills.view": "Ver",
   "conn.skills.remove": "Remover",
+  "conn.skills.factory": "De fábrica",
+  "conn.skills.factory.caveman":
+    "Economiza tokens: a Luli responde em frases curtas, sem artigos nem enrolação, com todos os dados técnicos. Avisos de risco continuam completos. Diga “modo normal” numa conversa para ela voltar ao jeito comum.",
+  "conn.skills.factory.answer_first":
+    "Economiza tokens: a conclusão vem primeiro, com no máximo 3 recomendações. O resto vem quando você pedir.",
   "conn.skills.toggle": "Ligar ou desligar {name}",
   "conn.skills.safety":
     "Só o SKILL.md é lido. Scripts e outros arquivos do pacote são ignorados e nunca executados. Uma skill nunca muda o PC: o que a Luli sugerir continua passando pela prévia e pela sua confirmação.",

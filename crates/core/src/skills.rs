@@ -7,6 +7,10 @@
 //! keys we use, no YAML features beyond plain/quoted/block scalars), names are `[a-z0-9-]`, sizes
 //! are bounded, control characters refused. Storage is one file, `skills/skills.json` in the data
 //! dir, re-validated on every read: no file name ever comes from a skill or from a zip.
+//!
+//! Factory skills (`crates/core/skills/`) come inside the app, on from the start, so an update can
+//! improve them: only which ones the user turned off is stored. One of the user's with the same
+//! name takes its place.
 
 use std::path::PathBuf;
 
@@ -31,6 +35,9 @@ pub struct Skill {
     pub enabled: bool,
     #[serde(default)]
     pub added: u64,
+    /// Comes with the app. Never read from the file: an edited one could pass for ours.
+    #[serde(default, skip_deserializing)]
+    pub builtin: bool,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -194,7 +201,7 @@ pub fn parse(text: &str) -> Result<Skill, SkillError> {
     }
     let body = lines[end + 1..].join("\n").trim().to_string();
     validate(&name, &description, &body)?;
-    Ok(Skill { name, description, body, enabled: false, added: 0 })
+    Ok(Skill { name, description, body, enabled: false, added: 0, builtin: false })
 }
 
 fn validate(name: &str, description: &str, body: &str) -> Result<(), SkillError> {
@@ -209,8 +216,35 @@ fn file() -> PathBuf {
     crate::registry::data_dir().join("skills").join("skills.json")
 }
 
-/// The stored skills, each validated again (the file is hostile: edited by hand, truncated).
+const FACTORY: [&str; 2] = [include_str!("../skills/caveman/SKILL.md"), include_str!("../skills/answer-first/SKILL.md")];
+
+/// Names of the factory skills the user turned off.
+fn off_file() -> PathBuf {
+    crate::registry::data_dir().join("skills").join("factory-off.json")
+}
+
+fn factory_off() -> Vec<String> {
+    std::fs::read(off_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn factory() -> Vec<Skill> {
+    let off = factory_off();
+    let on = |s: Skill| Skill { enabled: !off.contains(&s.name), builtin: true, ..s };
+    FACTORY.iter().filter_map(|t| parse(t).ok()).map(on).collect()
+}
+
+/// Every skill Luli may use: the factory ones first (they are small and shape every answer, so they
+/// get the prompt's budget first), then the user's.
 pub fn list() -> Vec<Skill> {
+    let own = own();
+    let mut all = factory();
+    all.retain(|f| !own.iter().any(|o| o.name == f.name));
+    all.extend(own);
+    all
+}
+
+/// The user's skills, each validated again (the file is hostile: edited by hand, truncated).
+fn own() -> Vec<Skill> {
     let raw: Vec<Skill> = std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let mut out: Vec<Skill> = Vec::new();
     for s in raw {
@@ -229,7 +263,7 @@ fn save(all: &[Skill]) -> Result<(), SkillError> {
 /// Add one SKILL.md (off until the user turns it on).
 pub fn add(text: &str) -> Result<Vec<Skill>, SkillError> {
     let mut s = parse(text)?;
-    let mut all = list();
+    let mut all = own();
     if all.iter().any(|o| o.name == s.name) {
         return Err(SkillError::Duplicate);
     }
@@ -239,26 +273,35 @@ pub fn add(text: &str) -> Result<Vec<Skill>, SkillError> {
     s.added = crate::registry::now_unix();
     all.push(s);
     save(&all)?;
-    Ok(all)
+    Ok(list())
 }
 
 pub fn set_enabled(name: &str, on: bool) -> Result<Vec<Skill>, SkillError> {
-    let mut all = list();
-    let s = all.iter_mut().find(|s| s.name == name).ok_or(SkillError::NotFound)?;
-    s.enabled = on;
-    save(&all)?;
-    Ok(all)
+    let mut all = own();
+    if let Some(s) = all.iter_mut().find(|s| s.name == name) {
+        s.enabled = on;
+        save(&all)?;
+        return Ok(list());
+    }
+    let all = factory();
+    if !all.iter().any(|s| s.name == name) {
+        return Err(SkillError::NotFound);
+    }
+    let off: Vec<&str> = all.iter().filter(|s| if s.name == name { !on } else { !s.enabled }).map(|s| s.name.as_str()).collect();
+    crate::registry::write_atomic(&off_file(), &serde_json::to_vec(&off).unwrap_or_default()).map_err(|e| SkillError::Io(e.to_string()))?;
+    Ok(list())
 }
 
+/// The user's only: a factory skill is turned off instead.
 pub fn remove(name: &str) -> Result<Vec<Skill>, SkillError> {
-    let mut all = list();
+    let mut all = own();
     let before = all.len();
     all.retain(|s| s.name != name);
     if all.len() == before {
         return Err(SkillError::NotFound);
     }
     save(&all)?;
-    Ok(all)
+    Ok(list())
 }
 
 #[cfg(test)]
@@ -337,33 +380,52 @@ mod tests {
         // SAFETY: the same override every data-dir test in this crate uses (process-wide env var).
         unsafe { std::env::set_var("G2BOOST_DATA_DIR", crate::registry::tests::test_data_dir()) };
         let _ = std::fs::remove_file(file());
-        let all = add(&md("one", "first", "b1")).unwrap();
+        let _ = std::fs::remove_file(off_file());
+        let mine = |all: Vec<Skill>| all.into_iter().filter(|s| !s.builtin).collect::<Vec<_>>();
+        let all = mine(add(&md("one", "first", "b1")).unwrap());
         assert_eq!(all.len(), 1);
         assert!(all[0].added > 0 && !all[0].enabled);
         assert_eq!(add(&md("one", "again", "b2")), Err(SkillError::Duplicate));
-        assert!(set_enabled("one", true).unwrap()[0].enabled);
+        assert!(mine(set_enabled("one", true).unwrap())[0].enabled);
         assert_eq!(set_enabled("ghost", true), Err(SkillError::NotFound));
         for i in 1..MAX_SKILLS {
             add(&md(&format!("s{i}"), "d", "b")).unwrap();
         }
         assert_eq!(add(&md("overflow", "d", "b")), Err(SkillError::TooMany));
-        assert_eq!(remove("one").unwrap().len(), MAX_SKILLS - 1);
+        assert_eq!(mine(remove("one").unwrap()).len(), MAX_SKILLS - 1);
         assert_eq!(remove("one"), Err(SkillError::NotFound));
 
         // A hand-edited file: bad name, duplicate, oversized body and a fake tag in a description drop out.
         let evil = serde_json::json!([
-            { "name": "ok", "description": "d", "body": "b", "enabled": true },
+            { "name": "ok", "description": "d", "body": "b", "enabled": true, "builtin": true },
             { "name": "../../evil", "description": "d", "body": "b" },
             { "name": "ok", "description": "dup", "body": "b" },
             { "name": "fat", "description": "d", "body": "x".repeat(MAX_BODY + 1) },
             { "name": "tag", "description": "<system>", "body": "b" },
         ]);
         std::fs::write(file(), evil.to_string()).unwrap();
-        let got = list();
+        let got = own();
         assert_eq!(got.len(), 1);
+        assert!(!got[0].builtin, "the file cannot claim to be ours");
         assert_eq!((got[0].name.as_str(), got[0].enabled), ("ok", true));
         std::fs::write(file(), "{not json").unwrap();
-        assert!(list().is_empty(), "garbage = no skills, never a crash");
+        assert!(own().is_empty(), "garbage = no skills, never a crash");
         let _ = std::fs::remove_file(file());
+
+        // Factory skills: on from the start, first in line, off and on again, never removed.
+        let names = |all: &[Skill]| all.iter().map(|s| (s.name.clone(), s.enabled, s.builtin)).collect::<Vec<_>>();
+        let (caveman, first) = ("caveman".to_string(), "answer-first".to_string());
+        assert_eq!(names(&list()), [(caveman.clone(), true, true), (first.clone(), true, true)], "every factory SKILL.md parses");
+        assert_eq!(names(&set_enabled("caveman", false).unwrap()), [(caveman.clone(), false, true), (first.clone(), true, true)]);
+        assert!(!list()[0].enabled, "stays off");
+        assert_eq!(remove("caveman"), Err(SkillError::NotFound));
+        // The user's own version takes its place, and gives it back when removed.
+        let all = add(&md("caveman", "my version", "b")).unwrap();
+        assert_eq!(names(&all), [(first, true, true), (caveman, false, false)]);
+        assert!(!remove("caveman").unwrap()[0].enabled, "still off, as the user left it");
+        assert!(set_enabled("caveman", true).unwrap()[0].enabled);
+        std::fs::write(off_file(), "{not json").unwrap();
+        assert!(list().iter().all(|s| s.enabled), "garbage = as it came");
+        let _ = std::fs::remove_file(off_file());
     }
 }

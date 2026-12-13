@@ -19,6 +19,7 @@ import {
 import { useErrorText } from "@/components/elevate-button";
 import { rise } from "@/components/shell/page-header";
 import {
+  Badge,
   Button,
   Card,
   CardTitle,
@@ -29,7 +30,7 @@ import {
 } from "@/components/ui/primitives";
 import { SKILLS_BUDGET, skillsBlock } from "@/lib/ai";
 import { backend, inTauri, type LuliSkill } from "@/lib/backend";
-import { useI18n } from "@/lib/i18n";
+import { type I18nKey, useI18n } from "@/lib/i18n";
 import { useLuli } from "@/lib/luli";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +74,13 @@ export function quickCheck(text: string): Code | null {
 
 type Result = { added: number; errors: string[] };
 
-/** Conexões › Skills: the user's SKILL.md files, off until read and turned on. */
+/** What each factory skill does, in the user's language (their own text is written for Luli). */
+const FACTORY: Record<string, I18nKey> = {
+  caveman: "conn.skills.factory.caveman",
+  "answer-first": "conn.skills.factory.answer_first",
+};
+
+/** Conexões › Skills: the ones that come with the app, and the user's SKILL.md files, off until read. */
 export function SkillsTab({
   dropped,
   onDropHandled,
@@ -162,6 +169,11 @@ export function SkillsTab({
     } catch (e) {
       setResult({ added: 0, errors: [message(e)] });
     }
+  };
+
+  const about = (s: LuliSkill) => {
+    const key = s.builtin ? FACTORY[s.name] : undefined;
+    return key ? t(key) : s.description;
   };
 
   const enabled = skills.filter((s) => s.enabled);
@@ -287,9 +299,15 @@ export function SkillsTab({
                       <span className="num text-[10px] text-muted-foreground">
                         {(new TextEncoder().encode(s.body).length / 1024).toFixed(1)} KB
                       </span>
+                      {s.builtin ? <Badge>{t("conn.skills.factory")}</Badge> : null}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                      {s.description}
+                    <p
+                      className={cn(
+                        "mt-0.5 text-xs text-muted-foreground",
+                        !s.builtin && "line-clamp-2",
+                      )}
+                    >
+                      {about(s)}
                     </p>
                     <div className="mt-1.5 -ml-3 flex gap-1">
                       <Button
@@ -300,17 +318,19 @@ export function SkillsTab({
                         <Eye className="size-3.5" />
                         {t("conn.skills.view")}
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setRemoving(s)}>
-                        <Trash2 className="size-3.5" />
-                        {t("conn.skills.remove")}
-                      </Button>
+                      {s.builtin ? null : (
+                        <Button size="sm" variant="ghost" onClick={() => setRemoving(s)}>
+                          <Trash2 className="size-3.5" />
+                          {t("conn.skills.remove")}
+                        </Button>
+                      )}
                     </div>
                   </div>
                   <Switch
                     checked={s.enabled}
                     aria-label={t("conn.skills.toggle", { name: s.name })}
                     onCheckedChange={(on) =>
-                      on ? setView({ skill: s, enabling: true }) : void toggle(s, false)
+                      on && !s.builtin ? setView({ skill: s, enabling: true }) : void toggle(s, on)
                     }
                   />
                 </li>
@@ -364,7 +384,7 @@ export function SkillsTab({
             {t("conn.skills.enable_warning")}
           </p>
         ) : null}
-        <p className="text-xs text-muted-foreground">{view?.skill.description}</p>
+        <p className="text-xs text-muted-foreground">{view ? about(view.skill) : null}</p>
         <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md border border-border bg-background/70 p-3 font-mono text-[11px] leading-relaxed text-foreground/90">
           {view?.skill.body}
         </pre>
