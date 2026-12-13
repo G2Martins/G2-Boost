@@ -39,6 +39,7 @@ import {
 import { createPortal } from "react-dom";
 import { Rail } from "@/components/apps/updates-tab";
 import { rise } from "@/components/shell/page-header";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import {
   Badge,
   Button,
@@ -688,6 +689,27 @@ const LOGOS = import.meta.glob<string>("/src/assets/apps/*.webp", {
   query: "?no-inline",
   import: "default",
 });
+/** Apps with no usable logo of their own: the official mark of who makes them. */
+const MADE_BY: Record<string, string> = {
+  "Anthropic.Claude": "claude",
+  "Anthropic.ClaudeCode": "claude",
+  "Apple.iTunes": "itunes",
+  "Google.AndroidStudio": "androidstudio",
+  "MSI.MSICenter": "msi",
+  "Microsoft.Sysinternals.ProcessExplorer": "microsoft",
+  "ElectronicArts.EADesktop": "ea",
+  "Ubisoft.Connect": "ubisoft",
+  "Adobe.CreativeCloud": "adobe",
+  "Adobe.Acrobat.Reader.64-bit": "adobe",
+  "Nvidia.GeForceNow": "nvidia",
+  "GnuPG.Gpg4win": "gnupg",
+  "NZXT.CAM": "nzxt",
+  "SteelSeries.GG": "steelseries",
+  "GitHub.cli": "github",
+  "Microsoft.VCRedist.2015+.x64": "microsoft",
+  "Microsoft.VCRedist.2015+.x86": "microsoft",
+  "Microsoft.DirectX": "microsoft",
+};
 const logoFor = (id: string): string | null => LOGOS[`/src/assets/apps/${id}.webp`] ?? null;
 
 function Glyph({
@@ -711,7 +733,9 @@ function Glyph({
       alive = false;
     };
   }, [appId]);
-  const shown = src ?? logoFor(entry.id);
+  const logo = src ?? logoFor(entry.id);
+  const maker = logo ? undefined : MADE_BY[entry.id];
+  const shown = logo || maker;
   const big = size === "md";
   const tint = { "--tint": `var(${look.tint})` } as CSSProperties;
   return (
@@ -727,13 +751,17 @@ function Glyph({
             big ? "rounded-lg" : "rounded-md",
           )}
         >
-          <img
-            src={shown}
-            alt=""
-            loading="lazy"
-            draggable={false}
-            className={cn("object-contain", big ? "size-7" : "size-5")}
-          />
+          {maker ? (
+            <BrandIcon id={maker} name={entry.name} className={big ? "size-6" : "size-4"} />
+          ) : (
+            <img
+              src={logo ?? undefined}
+              alt=""
+              loading="lazy"
+              draggable={false}
+              className={cn("object-contain", big ? "size-7" : "size-5")}
+            />
+          )}
         </span>
       ) : (
         <span

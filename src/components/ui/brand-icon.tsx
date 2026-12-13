@@ -1,4 +1,5 @@
 import { IconTile } from "@/components/ui/exe-icon";
+import { cn } from "@/lib/utils";
 
 /** Real logos of the companies and apps the UI refers to (each < 4 KB, inlined by Vite). */
 const FILES = import.meta.glob<string>("../../assets/brands/*.svg", {
@@ -18,6 +19,19 @@ const ALIAS: Record<string, string> = {
   claude_code: "claude",
 };
 
+/** One-colour marks whose official colour is black or white: drawn in the text colour of the theme. */
+const INK = new Set([
+  "cursor",
+  "epic",
+  "github",
+  "lmstudio",
+  "nzxt",
+  "openai",
+  "steam",
+  "ubisoft",
+  "windsurf",
+]);
+
 export const hasBrand = (id: string) => URLS.has(ALIAS[id] ?? id);
 
 /** A company's logo by id; its initial on a tile when we have no logo. Decorative: pair it with the name. */
@@ -30,13 +44,17 @@ export function BrandIcon({
   name: string;
   className?: string;
 }) {
-  return (
-    <IconTile
-      src={URLS.get(ALIAS[id] ?? id) ?? null}
-      name={name}
-      className={className ?? "size-5"}
-    />
-  );
+  const key = ALIAS[id] ?? id;
+  const url = URLS.get(key);
+  if (url && INK.has(key))
+    return (
+      <span
+        aria-hidden
+        className={cn("inline-block shrink-0 bg-foreground", className ?? "size-5")}
+        style={{ mask: `url("${url}") center / contain no-repeat` }}
+      />
+    );
+  return <IconTile src={url ?? null} name={name} className={className ?? "size-5"} />;
 }
 
 const MAKERS: [RegExp, string][] = [
