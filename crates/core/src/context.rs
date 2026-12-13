@@ -108,7 +108,7 @@ pub fn build(sample: Option<Sample>) -> Value {
 pub fn build_with(profile: &Profile, sample: Option<Sample>) -> Value {
     let sat = winsat::last().ok();
     let env = advisor::env(profile, sample.clone(), sat.clone());
-    let report = advisor::analyze(profile, &env);
+    let report = crate::answers::attach(advisor::analyze(profile, &env));
     let facts = recommend::facts_for(profile);
     let recs = recommend::recommend(&facts);
     let states = boost::detect_all();

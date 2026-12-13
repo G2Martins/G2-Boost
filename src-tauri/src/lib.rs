@@ -9,7 +9,7 @@ use std::time::Duration;
 use std::sync::atomic::AtomicU32;
 
 use g2boost_core::boost::{self, PurgeResult, TweakState};
-use g2boost_core::{advisor, apps, boottime, claude_connect, consent, console, context, devices, dns, dupes, firmware, gamemode, games, luli, netconns, netetw, power, prio, procs, qos, registry, secrets, smart, startup, userassist, wlan};
+use g2boost_core::{answers, advisor, apps, boottime, claude_connect, consent, console, context, devices, dns, dupes, firmware, gamemode, games, luli, netconns, netetw, power, prio, procs, qos, registry, secrets, smart, startup, userassist, wlan};
 use g2boost_core::repair;
 use g2boost_core::cleanup::{self, ConfirmToken, ExecItem, PreviewItem, RunRecord, TokenStore};
 use g2boost_core::disk::{self, Node, NodeView, ScanProgress, ScanSummary};
@@ -469,10 +469,21 @@ async fn advisor_report(state: State<'_, Dashboard>) -> Result<advisor::Report, 
             std::thread::sleep(Duration::from_millis(800));
             m.sample()
         });
-        advisor::analyze(&p, &advisor::env(&p, sample, sat))
+        answers::attach(advisor::analyze(&p, &advisor::env(&p, sample, sat)))
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// The person's answer to a finding (it stays, or ask again in a month).
+#[tauri::command]
+fn finding_answer(answer: answers::Answer) -> Result<answers::Answer, String> {
+    answers::set(answer).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn finding_reopen(id: String, subject: String) -> Result<(), String> {
+    answers::clear(&id, &subject).map_err(|e| e.to_string())
 }
 
 /// The exact JSON the assistant will send (shown to the user before sending).
@@ -2620,6 +2631,8 @@ pub fn run() {
             winsat_start,
             report_save,
             advisor_report,
+            finding_answer,
+            finding_reopen,
             ai_context,
             ai_key_status,
             ai_key_set,

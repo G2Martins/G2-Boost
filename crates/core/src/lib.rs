@@ -111,6 +111,7 @@ pub mod winnotify;
 pub mod smartclean;
 
 // r11:anticheat
+pub mod answers;
 pub mod anticheat;
 
 // r11:luli

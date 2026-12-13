@@ -1379,7 +1379,7 @@ pub fn advisor_findings(r: &Report) -> Vec<advisor::Finding> {
             "antivirus" => ("av_off", vec![]),
             _ => continue,
         };
-        out.push(advisor::Finding { id, severity: sev(c.severity), kind: advisor::Kind::Security, params: params.into_iter().collect() });
+        out.push(advisor::Finding { id, severity: sev(c.severity), kind: advisor::Kind::Security, params: params.into_iter().collect(), subject: String::new(), answer: None });
     }
     out
 }

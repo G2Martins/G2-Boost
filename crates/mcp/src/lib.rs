@@ -89,7 +89,7 @@ struct OpenArgs {
 fn panel_data() -> Value {
     let p = hardware::profile();
     let env = advisor::env(&p, None, winsat::last().ok());
-    let report = advisor::analyze(&p, &env);
+    let report = g2boost_core::answers::attach(advisor::analyze(&p, &env));
     let recs = recommend::recommend(&recommend::facts_for(&p));
     let score = recommend::score(&recs, &boost::detect_all());
     let mut errors = winevents::summary(7);
@@ -308,13 +308,15 @@ VRAM used, GPU temperature/clocks/power (NVIDIA), RAM used, disk activity, netwo
 
     #[tool(description = "Local advisor: deterministic findings (XMP off, single channel, low RAM/VRAM, HDD or SATA \
 system disk, disk almost full, monitor below its max refresh, CPU/GPU hot, old GPU driver, Secure Boot/TPM, legacy \
-boot, Resizable BAR off, old BIOS, HVCI on, WinSAT) with severity and numbers, plus a coarse gaming tier (no FPS numbers).")]
+boot, Resizable BAR off, old BIOS, HVCI on, WinSAT) with severity and numbers, plus a coarse gaming tier (no FPS numbers). A finding \
+with user_answer was already answered by the person (reply keep or later, reason, note): do not propose it again, \
+treat the reason as a fact about this PC.")]
     async fn get_advisor_report(&self) -> Result<String, String> {
         blocking(|| {
             let p = hardware::profile();
             let sat = winsat::last().ok();
             let env = advisor::env(&p, live_sample(), sat);
-            advisor::analyze(&p, &env)
+            g2boost_core::answers::attach(advisor::analyze(&p, &env))
         })
         .await
     }

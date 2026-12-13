@@ -54,6 +54,11 @@ pub struct Finding {
     pub kind: Kind,
     /// Values interpolated into the i18n text (`{rated}`, `{free_gb}` …).
     pub params: BTreeMap<&'static str, String>,
+    /// What it is about and the person's answer to it, when there is one (`answers::attach`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub subject: String,
+    #[serde(rename = "user_answer", skip_serializing_if = "Option::is_none")]
+    pub answer: Option<crate::answers::Answer>,
 }
 
 /// Coarse gaming class from the GPU model (heuristic, no FPS numbers — those come from sourced
@@ -235,7 +240,7 @@ pub fn gaming_class(p: &Profile) -> GamingClass {
 }
 
 fn finding(id: &'static str, severity: Severity, kind: Kind, params: &[(&'static str, String)]) -> Finding {
-    Finding { id, severity, kind, params: params.iter().cloned().collect() }
+    Finding { id, severity, kind, params: params.iter().cloned().collect(), subject: String::new(), answer: None }
 }
 
 /// All rules. Pure over (`Profile`, `Env`) so it is testable with fake machines.
