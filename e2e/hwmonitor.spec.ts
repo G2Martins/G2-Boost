@@ -108,6 +108,9 @@ test.describe("hardware monitor", () => {
     await expect(table.getByText("Intel Core i5-10400")).toBeVisible();
     await expect(table.getByText("NVIDIA GeForce RTX 3050")).toBeVisible();
     await expect(table.getByText("ASUS PRIME B460M")).toBeVisible();
+    // Groups start closed: the panels above already tell the story.
+    await expect(table.getByRole("cell", { name: "Thread 0", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: t["hw.expand_all"] }).click();
     // Built-in labels are translated; the board's own label is data.
     await expect(table.getByRole("cell", { name: "Thread 0", exact: true })).toBeVisible();
     await expect(table.getByRole("cell", { name: "+12V", exact: true })).toBeVisible();
@@ -136,6 +139,7 @@ test.describe("hardware monitor", () => {
     await expect(table.getByRole("cell", { name: "Thread 0", exact: true })).toHaveCount(0);
     await expect(table.getByText("Intel Core i5-10400")).toBeVisible();
     await page.getByRole("button", { name: /Intel Core i5-10400/ }).click();
+    await page.getByRole("button", { name: new RegExp(`^${t["hw.g.load"]}`) }).click();
     await expect(table.getByRole("cell", { name: "Thread 0", exact: true })).toBeVisible();
     await page.getByRole("button", { name: t["hw.collapse_all"] }).click();
     await page.getByRole("button", { name: t["hw.expand_all"] }).click();
@@ -177,6 +181,82 @@ test.describe("hardware monitor", () => {
     expect(req.rows[4]).toMatchObject({ device: "ASUS PRIME B460M", sensor: "+12V", unit: "V" });
   });
 
+  test("the panels show the machine live, and a missing CPU temperature stays unknown", async ({
+    page,
+  }) => {
+    await fakeTauri(page, { route: "hwmonitor" });
+    await open(page, "hwmonitor", t["nav.hwmonitor"]);
+    await expect(page.getByText(t["hw.reading"]).first()).toBeVisible();
+    await listening(page, "hw:tick");
+
+    await emit(page, "hw:tick", snapshot(1, 12));
+    const sentence = page.getByRole("status").filter({ hasText: t["hw.story.calm"] });
+    await expect(sentence).toBeVisible();
+    const cpu = page
+      .locator("section.panel")
+      .filter({ has: page.getByRole("heading", { level: 3, name: "Intel Core i5-10400" }) });
+    await expect(cpu.getByText("12", { exact: true })).toBeVisible();
+    await expect(cpu.getByText("41,2 W").first()).toBeVisible();
+    // Nobody measured the CPU temperature: no number, the reason in the hint.
+    await expect(cpu.getByText(t["hw.live.unknown"])).toHaveCount(2);
+    await expect(
+      cpu.getByRole("button", { name: t["dash.monitor.cpu_temp.na"] }),
+    ).toBeVisible();
+
+    // The load moves the number, the thread bar and the strip of the last minute.
+    const strip = () =>
+      cpu.locator("canvas").evaluate((c: HTMLCanvasElement) => {
+        const px = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data ?? [];
+        let ink = 0;
+        for (let i = 3; i < px.length; i += 4) ink += px[i] ?? 0;
+        return ink;
+      });
+    const idle = await strip();
+    const bar = cpu.locator("ol li .hw-bar > span").first();
+    await expect(bar).toHaveAttribute("style", /translateX\(-94/);
+    for (let i = 2; i < 8; i++) await emit(page, "hw:tick", snapshot(i, 96));
+    await expect(cpu.getByText("96", { exact: true })).toBeVisible();
+    await expect(bar).toHaveAttribute("style", /translateX\(-52/);
+    expect(await strip()).toBeGreaterThan(idle * 3);
+    await expect(page.getByRole("status").filter({ hasText: t["hw.story.cpu_limit"] })).toBeVisible();
+
+    // Pointing at the strip reads one square: this thread, this second.
+    const box = await cpu.getByRole("img", { name: t["hw.live.threads"] }).boundingBox();
+    if (!box) throw new Error("no strip");
+    await page.mouse.move(box.x + box.width - 3, box.y + box.height / 2);
+    await expect(
+      cpu.getByText(t["hw.live.cell.now"].replace("{n}", "0").replace("{value}", "48,0%")),
+    ).toBeVisible();
+  });
+
+  test("heat reported by the board's tool becomes the sentence at the top", async ({ page }) => {
+    await fakeTauri(page, { route: "hwmonitor" });
+    await open(page, "hwmonitor", t["nav.hwmonitor"]);
+    await listening(page, "hw:tick");
+    const hot = { ...snapshot(1, 60), cpu_temp: true };
+    hot.devices.push({
+      id: "ext/cpu",
+      label: "CPU [#0]: Intel Core i5-10400",
+      key: null,
+      n: null,
+      kind: "external",
+      groups: [
+        {
+          id: "ext/cpu/temp",
+          label: "Temperatures",
+          key: "temp",
+          sensors: [sensor("ext/cpu/temp/pkg", null, "CPU Package", 97, "°C")],
+        },
+      ],
+    });
+    await emit(page, "hw:tick", hot);
+    await expect(page.getByRole("status").filter({ hasText: t["hw.story.hot_cpu"] })).toBeVisible();
+    const cpu = page.locator("section.panel[data-alert]");
+    await expect(cpu.getByRole("heading", { name: "Intel Core i5-10400" })).toBeVisible();
+    await expect(cpu.getByText("97,0 °C").first()).toBeVisible();
+    await expect(page.getByText(t["dash.monitor.cpu_temp.na"])).toHaveCount(0);
+  });
+
   test("a long list scrolls inside the frame and the column titles stay on top", async ({
     page,
   }) => {
@@ -202,6 +282,7 @@ test.describe("hardware monitor", () => {
       ],
     });
     await emit(page, "hw:tick", board);
+    await page.getByRole("button", { name: t["hw.expand_all"] }).click();
     const table = page.getByRole("table", { name: t["nav.hwmonitor"] });
     await expect(table.getByRole("cell", { name: "Fan 149", exact: true })).toHaveCount(1);
     const frame = table.locator("xpath=..");
@@ -245,15 +326,22 @@ test.describe("hardware monitor", () => {
       await open(page, "hwmonitor", t["nav.hwmonitor"]);
       await listening(page, "hw:tick");
       await emit(page, "hw:tick", snapshot(1, 40));
+      await page.getByRole("button", { name: t["hw.expand_all"] }).click();
       await emit(page, "hw:tick", snapshot(2, 60));
-      await expect(page.getByText("60,0%").first()).toBeVisible();
+      await expect(page.getByText("60", { exact: true })).toBeVisible();
+      await expect(page.getByRole("table").getByText("60,0%").first()).toBeVisible();
       expect(
         await page.evaluate(
           () =>
             document
               .getAnimations()
-              .filter((a) => a.effect && (a.effect as KeyframeEffect).target?.closest("table"))
-              .length,
+              .filter(
+                (a) =>
+                  a.effect &&
+                  (a.effect as KeyframeEffect).target?.closest(
+                    "table, .hw-lane, .hw-scale, .hw-bar, .hw-tank",
+                  ),
+              ).length,
         ),
       ).toBe(0);
       const rising = page.locator(".animate-rise");
