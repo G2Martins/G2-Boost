@@ -1,6 +1,6 @@
 # Changelog
 
-## Próxima versão
+## 0.13.0 (2026-12-13): Luli mais econômica e janela de qualquer tamanho
 
 ### Novo
 - **Luli mais econômica:** duas skills vêm ligadas de fábrica, `caveman` (frases curtas, sem enrolação) e `answer-first` (conclusão primeiro, no máximo 3 recomendações). Nos testes, a resposta gastou 47% menos tokens. Avisos de risco continuam completos. Dá para desligar em Conexões › Skills, ou dizer "modo normal" na conversa.
