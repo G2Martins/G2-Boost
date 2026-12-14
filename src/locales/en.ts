@@ -694,6 +694,7 @@ export const en = {
   "ai.remember.save": "Remember",
   "ai.remember.saved": "Remembered",
   "ai.remember.note": "Saved only if you click. You can delete it under Memory.",
+  "luli.history.title": "Conversations",
   "luli.history.search": "Search chats",
   "luli.history.groups": "Groups",
   "luli.history.new_group": "New group",

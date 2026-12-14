@@ -40,6 +40,7 @@ import { pageHint } from "@/data/destinations";
 import { type I18nKey, useI18n } from "@/lib/i18n";
 import { pref, setPref } from "@/lib/prefs";
 import { setTheme, useTheme } from "@/lib/theme";
+import { useUiScale } from "@/lib/ui-scale";
 import { cn } from "@/lib/utils";
 
 export type Route =
@@ -154,6 +155,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   const { t } = useI18n();
+  useUiScale(route === "monitortest"); // its patterns are drawn pixel by pixel
   const narrow = useNarrow();
   const [userCollapsed, setUserCollapsed] = useState(readCollapsed);
   const collapsed = userCollapsed || narrow;
@@ -184,6 +186,7 @@ export function AppShell({
     pill.style.opacity = "1";
     pill.style.height = `${active.offsetHeight}px`;
     pill.style.translate = `0 ${active.offsetTop}px`;
+    active.scrollIntoView({ block: "nearest" }); // a short window scrolls the list
     if (!pill.dataset.ready) requestAnimationFrame(() => (pill.dataset.ready = "1"));
   }, [route, collapsed]);
 
@@ -273,21 +276,22 @@ export function AppShell({
       </aside>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <header className="relative z-30 flex h-11 shrink-0 items-center gap-4 border-b border-border bg-surface/80 px-5 backdrop-blur">
+        <header className="relative z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-surface/80 px-3 backdrop-blur lg:gap-4 lg:px-5">
           {group && current ? (
-            <span className="flex flex-1 items-center gap-2 text-[12px] whitespace-nowrap">
+            // The page's own title sits right below: in a small window the search takes this room.
+            <span className="flex flex-1 items-center gap-2 text-[12px] whitespace-nowrap max-lg:hidden">
               <span className="text-muted-foreground">{t(group.group)}</span>
               <span className="h-3 w-px bg-border-strong" aria-hidden />
               <span className="font-semibold">{t(current.label)}</span>
             </span>
           ) : null}
           <Finder />
-          <span className="flex flex-1 items-center justify-end gap-4">
+          <span className="flex items-center justify-end gap-2 lg:flex-1 lg:gap-4">
             {elevated === null ? null : (
               <span
-                title={elevated ? undefined : t("app.standard.hint")}
+                title={elevated ? t("app.elevated") : t("app.standard.hint")}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold ring-1 ring-inset",
+                  "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap ring-1 ring-inset",
                   elevated
                     ? "bg-success/10 text-success ring-success/20"
                     : "bg-foreground/5 text-muted-foreground ring-foreground/10",
@@ -298,7 +302,9 @@ export function AppShell({
                 ) : (
                   <ShieldHalf className="size-3.5" />
                 )}
-                {elevated ? t("app.elevated") : t("app.standard")}
+                <span className="max-md:sr-only">
+                  {elevated ? t("app.elevated") : t("app.standard")}
+                </span>
               </span>
             )}
             <ThemeToggle />

@@ -4,6 +4,7 @@
 
 ### Novo
 - **Luli mais econômica:** duas skills vêm ligadas de fábrica, `caveman` (frases curtas, sem enrolação) e `answer-first` (conclusão primeiro, no máximo 3 recomendações). Nos testes, a resposta gastou 47% menos tokens. Avisos de risco continuam completos. Dá para desligar em Conexões › Skills, ou dizer "modo normal" na conversa.
+- **O app se adapta ao tamanho da janela.** A janela pode encolher até 560 × 480 (antes, 1100 × 700) e nunca abre maior que a tela. Em janela pequena, o cabeçalho fica compacto, as abas rolam e nada é cortado; em monitor grande, textos e botões crescem junto, em vez de só esticar.
 
 ## 0.12.1 (2026-12-13): limpeza de sobras não trava mais em pasta em uso
 

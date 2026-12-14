@@ -35,7 +35,7 @@ export function Button({
     <button
       type="button"
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-[background-color,border-color,color,filter,translate] duration-200 ease-out-expo disabled:pointer-events-none disabled:opacity-40",
+        "inline-flex items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap transition-[background-color,border-color,color,filter,translate] duration-200 ease-out-expo disabled:pointer-events-none disabled:opacity-40",
         raised ? "tactile" : "press",
         size === "sm" && "h-8 px-3 text-xs",
         size === "md" && "h-10 px-4 text-[13px]",
@@ -79,8 +79,10 @@ export function CardTitle({
   className?: string;
 }) {
   return (
-    <header className={cn("mb-4 flex items-center justify-between gap-3", className)}>
-      <h3 className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-wide">
+    <header
+      className={cn("mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2", className)}
+    >
+      <h3 className="flex min-w-0 flex-1 basis-40 items-center gap-2 font-display text-[15px] font-semibold tracking-wide">
         {children}
         {help ? <HelpHint text={help} /> : null}
       </h3>
@@ -139,6 +141,11 @@ export function TabsList({
       if (!active) return;
       ink.style.width = `${active.offsetWidth}px`;
       ink.style.translate = `${active.offsetLeft}px 0`;
+      // Tabs that do not fit scroll: keep the active one in view, with a piece of its neighbours.
+      const { offsetLeft: from, offsetWidth: w } = active;
+      if (from - 48 < list.scrollLeft) list.scrollLeft = from - 48;
+      else if (from + w + 48 > list.scrollLeft + list.clientWidth)
+        list.scrollLeft = from + w + 48 - list.clientWidth;
       if (!ink.dataset.ready) requestAnimationFrame(() => (ink.dataset.ready = "1"));
     };
     place();
@@ -146,7 +153,14 @@ export function TabsList({
     mo.observe(list, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
     const ro = new ResizeObserver(place);
     ro.observe(list);
+    const wheel = (e: WheelEvent) => {
+      if (list.scrollWidth <= list.clientWidth || !e.deltaY || e.ctrlKey) return;
+      e.preventDefault();
+      list.scrollLeft += e.deltaY;
+    };
+    list.addEventListener("wheel", wheel, { passive: false });
     return () => {
+      list.removeEventListener("wheel", wheel);
       mo.disconnect();
       ro.disconnect();
     };
@@ -154,7 +168,7 @@ export function TabsList({
   return (
     <TabsPrimitive.List
       ref={listRef}
-      className={cn("relative flex items-end gap-1 border-b border-border", className)}
+      className={cn("tabs-strip relative flex items-end gap-1 border-b border-border", className)}
       {...props}
     >
       {children}
@@ -167,7 +181,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "press -mb-px rounded-t-md px-4 py-2.5 text-[13px] font-semibold text-muted-foreground transition-colors duration-200 ease-out-expo hover:text-foreground data-[state=active]:bg-well data-[state=active]:text-foreground",
+        "press shrink-0 rounded-t-md px-4 py-2.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-200 ease-out-expo hover:text-foreground data-[state=active]:bg-well data-[state=active]:text-foreground",
         className,
       )}
       {...props}

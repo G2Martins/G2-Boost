@@ -699,6 +699,7 @@ export const ptBR = {
   "ai.remember.save": "Lembrar",
   "ai.remember.saved": "Lembrado",
   "ai.remember.note": "Só fica guardado se você clicar. Dá para apagar em Memória.",
+  "luli.history.title": "Conversas",
   "luli.history.search": "Procurar conversas",
   "luli.history.groups": "Grupos",
   "luli.history.new_group": "Novo grupo",

@@ -155,7 +155,7 @@ export function Finder() {
   };
 
   return (
-    <search className="relative w-full max-w-md">
+    <search className="relative w-full min-w-0 max-w-md max-lg:mr-auto">
       <Search
         aria-hidden
         className={cn(
@@ -210,7 +210,7 @@ export function Finder() {
         <div
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}
-          className="pop-in absolute top-full left-1/2 mt-1.5 w-[min(34rem,90vw)] [transform:translateX(-50%)] rounded-card border border-border-strong bg-surface p-1.5 shadow-2xl"
+          className="pop-in absolute top-full left-0 mt-1.5 w-[min(34rem,calc(100vw-5.5rem))] rounded-card lg:left-1/2 lg:[transform:translateX(-50%)] border border-border-strong bg-surface p-1.5 shadow-2xl"
         >
           <div
             id="finder-list"

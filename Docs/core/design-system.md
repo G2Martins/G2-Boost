@@ -1,6 +1,6 @@
 # Design system — grafite quente, um accent, motion curto
 
-**Última revisão:** 2026-12-13 (rodada 13: tema claro, movimento que responde, busca de qualquer função, instrumentos ao vivo e retrato da máquina; rodada 12: telas que abrem pela conclusão, gráficos de barras, busca Ctrl+K, logos) · 2026-11-20 (rodada 11: sino, pílula de job, check que se desenha, anel de progresso, ponto de atividade, linha do tempo) · 2026-10-25 (rodada 9: sidebar agrupada, marcas que deslizam, Meter, toast, pôster, botão tátil, tela antes do UAC) · 2026-10-22 (mark G²) · 2026-10-18 (fase 3A: "tirar a cara de IA") · **Fonte de tokens:** `src/index.css` (`:root` HSL + `@theme inline` do Tailwind 4) · **Referência de convenção:** `Valerium-Portal/apps/dashboard/src/styles/app.css` (route-enter, home-tile, pulse-panel) — mesmo mecanismo: HSL em CSS custom properties, consumo via classes Tailwind, zero hex em componente.
+**Última revisão:** 2026-12-13 (§4.5 tamanho da janela) · 2026-12-13 (rodada 13: tema claro, movimento que responde, busca de qualquer função, instrumentos ao vivo e retrato da máquina; rodada 12: telas que abrem pela conclusão, gráficos de barras, busca Ctrl+K, logos) · 2026-11-20 (rodada 11: sino, pílula de job, check que se desenha, anel de progresso, ponto de atividade, linha do tempo) · 2026-10-25 (rodada 9: sidebar agrupada, marcas que deslizam, Meter, toast, pôster, botão tátil, tela antes do UAC) · 2026-10-22 (mark G²) · 2026-10-18 (fase 3A: "tirar a cara de IA") · **Fonte de tokens:** `src/index.css` (`:root` HSL + `@theme inline` do Tailwind 4) · **Referência de convenção:** `Valerium-Portal/apps/dashboard/src/styles/app.css` (route-enter, home-tile, pulse-panel) — mesmo mecanismo: HSL em CSS custom properties, consumo via classes Tailwind, zero hex em componente.
 
 Direção: app de diagnóstico, não "gaming dashboard" genérico. Neutros quentes (grafite, texto cor de papel), **um** accent ("brasa", herdado da marca), status com parcimônia. Cards são **poços** — mais escuros que a página, com um filete de luz de 1px no topo: no hover eles clareiam (vêm à tona), nunca "flutuam". Aplicar com a skill `frontend-design`.
 
@@ -110,6 +110,23 @@ Regra de tela: **a primeira linha responde, o gráfico prova, o detalhe abre se 
 **Movimento** (bloco `r13` no fim do `index.css`). Responde a algo: rolar (cards sobem ao entrar na tela, `animation-timeline: view()`), passar o mouse (o ícone faz o gesto do botão: girar, baixar, abrir), abrir (`<details>` desliza, `.unfold`, `.pop-in`), escolher (chave acende, caixa salta), trocar de tema (íris a partir do botão, View Transitions). Nada em laço: o app fica aberto ao lado do jogo. Só `transform`, `opacity` e `filter`, tudo dentro de `prefers-reduced-motion: no-preference` e de `@supports` quando o recurso é novo.
 
 **Busca** (`shell/finder.tsx`, Ctrl+K): campo sempre visível na barra de cima, resultados embaixo. O índice junta as tarefas em palavras do dia a dia (`data/destinations.ts`) e tudo que tem nome na tela (`data/features.ts`: abas, cards, chaves, ajustes, categorias de limpeza, verificações), com o próprio texto da tela e a explicação dele. Escolher abre a tela e a aba e `lib/spotlight.ts` rola até o item e contorna o card. Item novo: se for de um catálogo, entra sozinho; aba ou card novo entra em `features.ts`, e `tests/finder.test.ts` cobra.
+
+### 4.5 Tamanho da janela (2026-12-13)
+
+Mínimo **560 × 480** (`tauri.conf.json`; `preventOverflow` não deixa abrir maior que a tela). Toda tela nova tem que caber nele: `e2e/window-size.spec.ts` abre todas e falha se algo passa da borda.
+
+| Largura útil | O que muda |
+| --- | --- |
+| < 768 | `--page` 1rem; selo de administrador só com o ícone |
+| < 864 | Meu PC em uma coluna, sem as trilhas |
+| < 1024 (`lg`) | cabeçalho sem o caminho da tela (o título está logo abaixo), busca à esquerda; na Luli, a conversa primeiro e o histórico atrás do botão Conversas |
+| < 1240 | barra lateral só com ícones (o item ativo rola para a vista) |
+| > 1700 | zoom da página de 1 a 1,5 (`lib/ui-scale.ts`, passos de 0,05, segurado pela altura) |
+
+- **Título e ações** (`PageHeader`, `CardTitle`): as ações que não cabem ao lado descem inteiras. Texto de botão não quebra.
+- **Abas** (`TabsList`): não quebram nem encolhem; a fita rola (roda do mouse, teclado, clique), some no lado que tem mais e mantém a ativa à vista.
+- **Espaço em volta da página:** `p-(--page)`, nunca `p-6`.
+- **O zoom é o do WebView** (`setZoom`), não CSS `zoom`: media queries, canvas e menus flutuantes continuam certos. A conta usa o tamanho físico da janela, que o zoom não muda. `devicePixelRatio` inclui o zoom: tela que desenha pixel a pixel (Teste de monitor) fica em 1 (`useUiScale(true)`).
 
 ## 5. Estrutura — onde a UI vive
 - `src/components/ui/primitives.tsx` — Button, Card/CardTitle, HelpHint, Tabs, Switch, StatusPill, Badge (tons), Skeleton, LoadingScope, MetricRow, Modal, EmptyState, `selectClass`; `count-up.tsx` — `useCountUp`/`CountUp`/`reducedMotion`; `gauge.tsx`, `live-line.tsx`, `kpi-card.tsx`. Reusar antes de criar.

@@ -6,6 +6,7 @@ import {
   CircleCheck,
   Globe,
   ListTodo,
+  MessagesSquare,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -62,6 +63,7 @@ export function AiPage() {
     });
   // Without a key the provider card is the only way forward: never hide it then.
   const noKey = keys[provider] === false;
+  const [showList, setShowList] = useState(false);
   const showPanel = panel || !keys[provider];
   const title = luli.history.conversations.find((c) => c.id === luli.convId)?.title;
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -150,13 +152,15 @@ export function AiPage() {
             showPanel && "2xl:grid-cols-[256px_minmax(0,1fr)_320px]",
           )}
         >
-          {/* ---------------- history ---------------- */}
-          <LuliSidebar />
+          {/* ---------------- history (one column: behind a button, the chat comes first) ---------------- */}
+          <div className={cn("min-w-0", !showList && "max-lg:hidden")}>
+            <LuliSidebar />
+          </div>
 
           {/* ---------------- conversation ---------------- */}
           <Card
             className={cn(
-              "animate-rise flex min-h-140 flex-col lg:h-[calc(100vh-13rem)] lg:self-start",
+              "animate-rise flex h-[calc(100vh-10rem)] min-h-96 flex-col lg:h-[calc(100vh-13rem)] lg:min-h-140 lg:self-start",
               // Pinned only beside the settings column: below 2xl the settings sit under the chat
               // and a pinned chat would cover them while scrolling.
               "2xl:sticky 2xl:top-4",
@@ -165,21 +169,35 @@ export function AiPage() {
           >
             <CardTitle
               right={
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={togglePanel}
-                  aria-pressed={showPanel}
-                  disabled={!keys[provider]}
-                >
-                  <SlidersHorizontal className="size-4" />
-                  {showPanel ? t("ai.panel.hide") : t("ai.panel.show")}
-                </Button>
+                <span className="flex">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="lg:hidden"
+                    onClick={() => setShowList((v) => !v)}
+                    aria-pressed={showList}
+                  >
+                    <MessagesSquare className="size-4" />
+                    {t("luli.history.title")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={togglePanel}
+                    aria-pressed={showPanel}
+                    disabled={!keys[provider]}
+                  >
+                    <SlidersHorizontal className="size-4" />
+                    <span className="max-lg:sr-only">
+                      {showPanel ? t("ai.panel.hide") : t("ai.panel.show")}
+                    </span>
+                  </Button>
+                </span>
               }
             >
               <LuliMark className="size-6" />
               <span className="min-w-0 truncate">{title ?? t("ai.console")}</span>
-              <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">
+              <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground max-sm:hidden">
                 {models[provider]}
               </span>
             </CardTitle>
@@ -258,7 +276,7 @@ export function AiPage() {
             </div>
 
             {messages.length === 0 && !noKey ? (
-              <div className="mt-4 flex flex-wrap gap-1.5">
+              <div className="mt-4 flex flex-wrap gap-1.5 [@media(max-height:45rem)]:*:nth-[n+3]:hidden">
                 {quick.map((q) => (
                   <Chip key={q} disabled={busy} onClick={() => ask(q)}>
                     {q}

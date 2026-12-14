@@ -358,7 +358,7 @@ function Slot({ m, index }: { m: MemoryModule; index: number }) {
       <div className="stick" data-empty={!full || undefined} style={rise(index)}>
         {full ? (
           <>
-            <span className="font-display text-sm font-semibold tabular-nums">
+            <span className="shrink-0 font-display text-sm font-semibold whitespace-nowrap tabular-nums">
               {formatBytes(m.size_bytes, locale, 0)}
             </span>
             <span className="min-w-0 truncate text-[11px] text-muted-foreground" title={maker}>

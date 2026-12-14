@@ -57,6 +57,7 @@ function useScreen() {
   const [info, setInfo] = useState(readScreen);
   useEffect(() => {
     const on = () => setInfo(readScreen());
+    on(); // the zoom of a big window may have gone back to 1 (`useUiScale`) since the first read
     window.addEventListener("resize", on); // moving the window to another monitor resizes it
     return () => window.removeEventListener("resize", on);
   }, []);
